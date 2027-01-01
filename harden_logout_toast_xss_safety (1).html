@@ -1,0 +1,3142 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fiber Flow Net — ISP Billing & Customer Management</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfeff',
+                            100: '#cffafe',
+                            400: '#22d3ee',
+                            500: '#06b6d4',
+                            600: '#0891b2',
+                            700: '#0e7490',
+                        },
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090e1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for sleek dark theme */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #06b6d4;
+        }
+
+        /* Print styles for Invoice / Payment Receipt */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #receiptModal, #receiptModal * {
+                visibility: visible;
+            }
+            #receiptModal {
+                position: fixed;
+                inset: 0;
+                background: white !important;
+                display: flex !important;
+                align-items: flex-start !important;
+                justify-content: center !important;
+                padding: 20px !important;
+                z-index: 9999 !important;
+            }
+            #receiptContent {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                background: white !important;
+                color: #0f172a !important;
+                width: 100% !important;
+                max-width: 500px !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+
+        /* Subtle glow effects */
+        .glow-cyan {
+            box-shadow: 0 0 20px -5px rgba(6, 182, 212, 0.25);
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased overflow-x-hidden selection:bg-cyan-500/30 selection:text-cyan-200">
+
+    <!-- Login Screen Overlay -->
+    <div id="loginScreen" class="fixed inset-0 z-[100] bg-slate-950 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl glow-cyan fade-in">
+            <div class="flex flex-col items-center text-center mb-8">
+                <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/30 mb-4">
+                    <i class="fa-solid fa-wifi text-white text-2xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold tracking-tight text-white">Fiber Flow <span class="text-cyan-400">Net</span></h1>
+                <p class="text-xs text-slate-400 mt-1">Admin Login — ISP Billing &amp; Customer Management</p>
+            </div>
+
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Username</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+                        <input type="text" id="loginUsername" required placeholder="Enter admin username" autocomplete="username" class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Password</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+                        <input type="password" id="loginPassword" required placeholder="Enter password" autocomplete="current-password" class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-10 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300">
+                            <i id="loginEyeIcon" class="fa-solid fa-eye text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end">
+                    <button type="button" onclick="openForgotPasswordModal()" class="text-xs font-medium text-cyan-400 hover:text-cyan-300 hover:underline transition-colors">
+                        Forgot Password?
+                    </button>
+                </div>
+                <p id="loginError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2 text-center font-medium"></p>
+                <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-bold shadow-lg shadow-cyan-500/25 transition-all">
+                    <i class="fa-solid fa-right-to-bracket mr-2"></i>Sign In to Dashboard
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Forgot Password Modal -->
+    <div id="forgotPasswordModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-[110] hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl fade-in">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-key text-cyan-400"></i> Reset Password
+                </h3>
+                <button type="button" onclick="closeModal('forgotPasswordModal')" class="text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form onsubmit="handleForgotPassword(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Admin Username</label>
+                    <input type="text" id="fpUsername" required value="ranakhr" placeholder="Enter username" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Recovery Gmail Address</label>
+                    <div class="flex gap-2">
+                        <input type="email" id="fpEmail" required placeholder="yourname@gmail.com" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                        <button type="button" onclick="sendResetOtpToGmail()" class="px-3 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold shrink-0 transition-colors">
+                            <i class="fa-solid fa-paper-plane mr-1"></i>Send OTP
+                        </button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">6-Digit Gmail Verification Code (OTP)</label>
+                    <input type="text" id="fpOtp" required maxlength="6" placeholder="Enter 6-digit code from Gmail" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono tracking-widest focus:outline-none focus:border-cyan-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">New Password (min 4 chars)</label>
+                    <input type="password" id="fpNewPassword" required minlength="4" placeholder="Enter new password" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Confirm New Password</label>
+                    <input type="password" id="fpConfirmPassword" required minlength="4" placeholder="Confirm new password" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                </div>
+                <p id="fpError" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl px-3 py-2 text-center font-medium"></p>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal('forgotPasswordModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold">Reset Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- App Wrapper -->
+    <div class="flex min-h-screen relative">
+
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-30 hidden lg:hidden" onclick="toggleSidebar()"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-slate-900 border-r border-slate-800/80 flex flex-col justify-between transition-transform duration-300 -translate-x-full lg:translate-x-0 shrink-0">
+            <div>
+                <!-- Brand Logo -->
+                <div class="h-16 flex items-center gap-3 px-5 border-b border-slate-800/80">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+                        <i class="fa-solid fa-wifi text-white text-sm"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base font-bold tracking-tight text-white leading-tight truncate">Fiber Flow <span class="text-cyan-400">Net</span></h1>
+                        <p class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">ISP Billing System</p>
+                    </div>
+                    <button onclick="toggleSidebar()" class="ml-auto lg:hidden text-slate-400 hover:text-white p-1">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <!-- Navigation Links -->
+                <nav class="p-3 space-y-1.5 mt-2">
+                    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150">
+                        <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+                        <span>Dashboard</span>
+                    </button>
+                    <button onclick="switchTab('customers')" id="nav-customers" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150">
+                        <i class="fa-solid fa-users w-5 text-center"></i>
+                        <span>Customers & Billing</span>
+                        <span id="badge-customers-count" class="ml-auto text-[11px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">0</span>
+                    </button>
+                    <button onclick="switchTab('reminders')" id="nav-reminders" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150">
+                        <i class="fa-solid fa-bell w-5 text-center"></i>
+                        <span>Expiry Reminders</span>
+                        <span id="badge-reminders-count" class="ml-auto text-[11px] bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full font-semibold">0</span>
+                    </button>
+                    <button onclick="switchTab('inbox')" id="nav-inbox" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150">
+                        <i class="fa-solid fa-inbox w-5 text-center"></i>
+                        <span>Messages Inbox</span>
+                        <span id="badge-unread-count" class="ml-auto text-[11px] bg-rose-500 text-white px-2 py-0.5 rounded-full font-bold shadow-sm shadow-rose-500/40 hidden">0</span>
+                    </button>
+                    <button onclick="switchTab('emergency')" id="nav-emergency" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150">
+                        <i class="fa-solid fa-tower-broadcast w-5 text-center text-rose-400"></i>
+                        <span>Announcements &amp; Emergency</span>
+                        <span id="badge-outage-count" class="ml-auto text-[11px] bg-rose-500/20 text-rose-400 border border-rose-500/40 px-2 py-0.5 rounded-full font-bold hidden">0</span>
+                    </button>
+                    <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150">
+                        <i class="fa-solid fa-sliders w-5 text-center"></i>
+                        <span>Templates &amp; Settings</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 border-t border-slate-800/80 space-y-3">
+                <button onclick="openSimulateMsgModal()" class="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-500/15 to-blue-500/15 hover:from-cyan-500/25 hover:to-blue-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-all">
+                    <i class="fa-solid fa-comment-medical"></i>
+                    <span>Simulate Incoming Msg</span>
+                </button>
+                <div class="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                    <span><i class="fa-solid fa-circle text-emerald-500 text-[7px] mr-1.5"></i>System Online</span>
+                    <div class="flex items-center gap-3">
+                        <button onclick="confirmResetDemoData()" class="hover:text-amber-400 transition-colors" title="Reset Demo Data">Reset</button>
+                        <button onclick="handleLogout()" class="hover:text-rose-400 transition-colors font-semibold" title="Logout"><i class="fa-solid fa-right-from-bracket mr-1"></i>Logout</button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0">
+
+            <!-- Top Header Bar -->
+            <header class="h-16 bg-slate-900/80 backdrop-blur-md border-b border-slate-800/80 sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 gap-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <h2 id="pageTitle" class="text-lg sm:text-xl font-bold text-white truncate">Dashboard Overview</h2>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <input type="file" id="csvImportInput" accept=".csv,text/csv" class="hidden" onchange="handleCsvFileImport(event)">
+                    <button onclick="document.getElementById('csvImportInput').click()" class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition-colors" title="Import CSV">
+                        <i class="fa-solid fa-file-import text-cyan-400"></i>
+                        <span>Import CSV</span>
+                    </button>
+                    <button onclick="exportCustomersCSV()" class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition-colors" title="Export CSV">
+                        <i class="fa-solid fa-file-csv text-emerald-400"></i>
+                        <span>Export CSV</span>
+                    </button>
+                    <button onclick="openCustomerModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-cyan-500/20 transition-all">
+                        <i class="fa-solid fa-user-plus"></i>
+                        <span class="hidden sm:inline">Add Customer</span>
+                    </button>
+                    <button onclick="handleLogout()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition-colors" title="Logout">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span class="hidden sm:inline">Logout</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dynamic Views Container -->
+            <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
+
+                <!-- 1. DASHBOARD VIEW -->
+                <section id="view-dashboard" class="tab-view space-y-6 fade-in">
+                    <!-- Active Outage Alert Banner (Shown only when an outage is active) -->
+                    <div id="dashboard-outage-banner" class="hidden bg-rose-500/10 border border-rose-500/40 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-start sm:items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0 animate-pulse">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1.5">New Password (min 4 chars)</label>
+                                <input type="password" id="setAdminNewPass" required minlength="4" placeholder="Enter new password" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                        </div>
+                        <button onclick="switchTab('emergency')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shrink-0 transition-colors">
+                            Manage Outage &rarr;
+                        </button>
+                    </div>
+
+                    <!-- KPI Cards Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
+                        <!-- Total Customers -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between hover:border-slate-700 transition-all">
+                            <div>
+                                <p class="text-[11px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">Total Customers</p>
+                                <h3 id="kpi-total" class="text-2xl sm:text-3xl font-bold text-white mt-1.5">0</h3>
+                                <p class="text-xs text-slate-500 mt-1">All registered connections</p>
+                            </div>
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-slate-800 flex items-center justify-center text-cyan-400 text-lg sm:text-xl shrink-0">
+                                <i class="fa-solid fa-users"></i>
+                            </div>
+                        </div>
+
+                        <!-- Active Connections -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between hover:border-emerald-500/30 transition-all">
+                            <div>
+                                <p class="text-[11px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">Active Connections</p>
+                                <h3 id="kpi-active" class="text-2xl sm:text-3xl font-bold text-emerald-400 mt-1.5">0</h3>
+                                <p class="text-xs text-slate-500 mt-1">Up-to-date & running</p>
+                            </div>
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-lg sm:text-xl shrink-0">
+                                <i class="fa-solid fa-signal"></i>
+                            </div>
+                        </div>
+
+                        <!-- Expiring Soon (Next 3 Days) -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between hover:border-amber-500/30 transition-all cursor-pointer" onclick="switchTab('reminders')">
+                            <div>
+                                <p class="text-[11px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">Expiring Soon (3 Days)</p>
+                                <h3 id="kpi-expiring" class="text-2xl sm:text-3xl font-bold text-amber-400 mt-1.5">0</h3>
+                                <p class="text-xs text-amber-400/80 mt-1">Click to send reminders &rarr;</p>
+                            </div>
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 text-lg sm:text-xl shrink-0">
+                                <i class="fa-solid fa-clock"></i>
+                            </div>
+                        </div>
+
+                        <!-- Expired / Unpaid -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between hover:border-rose-500/30 transition-all cursor-pointer" onclick="filterCustomersAndOpen('Expired')">
+                            <div>
+                                <p class="text-[11px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">Expired / Unpaid</p>
+                                <h3 id="kpi-expired" class="text-2xl sm:text-3xl font-bold text-rose-400 mt-1.5">0</h3>
+                                <p class="text-xs text-rose-400/80 mt-1">Action required</p>
+                            </div>
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 text-lg sm:text-xl shrink-0">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                            </div>
+                        </div>
+
+                        <!-- Pending Dues -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex items-center justify-between hover:border-slate-700 transition-all">
+                            <div>
+                                <p class="text-[11px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">Pending Dues</p>
+                                <h3 id="kpi-pending" class="text-xl sm:text-2xl font-bold text-amber-400 mt-1.5">Rs. 0</h3>
+                                <p class="text-xs text-slate-500 mt-1">From Unpaid customers</p>
+                            </div>
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 text-lg sm:text-xl shrink-0">
+                                <i class="fa-solid fa-wallet"></i>
+                            </div>
+                        </div>
+
+                        <!-- Total Paid Customers -->
+                        <div class="bg-slate-900 border border-emerald-500/25 rounded-2xl p-4 sm:p-5 flex items-center justify-between hover:border-emerald-500/50 transition-all cursor-pointer" onclick="filterCustomersAndOpen('Paid')">
+                            <div>
+                                <p class="text-[11px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">Total Paid Customers</p>
+                                <h3 id="kpi-paid-count" class="text-2xl sm:text-3xl font-bold text-emerald-400 mt-1.5">0</h3>
+                                <p id="kpi-paid-amount" class="text-xs text-emerald-400/80 mt-1">Rs. 0 collected &rarr;</p>
+                            </div>
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-lg sm:text-xl shrink-0">
+                                <i class="fa-solid fa-user-check"></i>
+                            </div>
+                        </div>
+
+                        <!-- Total Unpaid Customers -->
+                        <div class="bg-slate-900 border border-rose-500/25 rounded-2xl p-4 sm:p-5 flex items-center justify-between hover:border-rose-500/50 transition-all cursor-pointer" onclick="filterCustomersAndOpen('Unpaid')">
+                            <div>
+                                <p class="text-[11px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">Total Unpaid Customers</p>
+                                <h3 id="kpi-unpaid-count" class="text-2xl sm:text-3xl font-bold text-rose-400 mt-1.5">0</h3>
+                                <p id="kpi-unpaid-amount" class="text-xs text-rose-400/80 mt-1">Rs. 0 pending &rarr;</p>
+                            </div>
+                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 text-lg sm:text-xl shrink-0">
+                                <i class="fa-solid fa-user-clock"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Lower Dashboard Grid: Status Chart, Area Breakdown & Recent Messages -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <!-- Visual Status Breakdown & Area Breakdown -->
+                        <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-6">
+                            <div>
+                                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-chart-simple text-cyan-400"></i>
+                                    Subscriber Payment Health
+                                </h3>
+                                <p class="text-xs text-slate-400 mt-1">Breakdown of Paid, Pending (Expiring Soon), and Expired accounts.</p>
+
+                                <!-- Stacked Progress Bar -->
+                                <div class="mt-5">
+                                    <div class="flex h-4 w-full rounded-full overflow-hidden bg-slate-800">
+                                        <div id="bar-paid" class="bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
+                                        <div id="bar-pending" class="bg-amber-400 transition-all duration-500" style="width: 0%"></div>
+                                        <div id="bar-expired" class="bg-rose-500 transition-all duration-500" style="width: 0%"></div>
+                                    </div>
+                                    <div class="grid grid-cols-3 gap-2 mt-4">
+                                        <div class="bg-slate-850 rounded-xl p-3 border border-slate-800 text-center">
+                                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 mr-1"></span>
+                                            <span class="text-xs text-slate-400">Paid</span>
+                                            <p id="stat-paid-pct" class="text-lg font-bold text-white mt-0.5">0%</p>
+                                        </div>
+                                        <div class="bg-slate-850 rounded-xl p-3 border border-slate-800 text-center">
+                                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 mr-1"></span>
+                                            <span class="text-xs text-slate-400">Pending</span>
+                                            <p id="stat-pending-pct" class="text-lg font-bold text-white mt-0.5">0%</p>
+                                        </div>
+                                        <div class="bg-slate-850 rounded-xl p-3 border border-slate-800 text-center">
+                                            <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 mr-1"></span>
+                                            <span class="text-xs text-slate-400">Expired</span>
+                                            <p id="stat-expired-pct" class="text-lg font-bold text-white mt-0.5">0%</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Area-Wise Breakdown -->
+                            <div class="pt-4 border-t border-slate-800">
+                                <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-3 flex items-center gap-2">
+                                    <i class="fa-solid fa-location-dot text-cyan-400"></i> Area-Wise Subscribers
+                                </h4>
+                                <div id="dashboard-area-breakdown" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                                    <!-- Populated via JS -->
+                                </div>
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                                <span>Popular Plans: 20 Mbps &amp; 30 Mbps</span>
+                                <button onclick="switchTab('customers')" class="text-cyan-400 hover:underline font-medium">View All &rarr;</button>
+                            </div>
+                        </div>
+
+                        <!-- Recent Incoming Messages Preview -->
+                        <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                        <i class="fa-solid fa-envelope-open-text text-cyan-400"></i>
+                                        Recent Received Messages
+                                    </h3>
+                                    <p class="text-xs text-slate-400 mt-0.5">Latest customer payment proofs, complaints &amp; requests.</p>
+                                </div>
+                                <button onclick="switchTab('inbox')" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 bg-cyan-500/10 border border-cyan-500/20 px-3 py-1.5 rounded-lg transition-colors">
+                                    Open Inbox
+                                </button>
+                            </div>
+                            <div id="dashboard-recent-messages" class="space-y-2.5 flex-1">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. CUSTOMERS & BILLING VIEW -->
+                <section id="view-customers" class="tab-view hidden space-y-5 fade-in">
+                    <!-- Toolbar: Search & Filters -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+                        <div class="relative flex-1 max-w-md">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="customerSearch" oninput="renderCustomers()" placeholder="Search name, phone, PPPoE ID, or package..." class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors">
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="customerAreaFilter" onchange="renderCustomers()" class="bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                                <option value="All">Area: All</option>
+                            </select>
+                            <select id="customerFilter" onchange="renderCustomers()" class="bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                                <option value="All">Status: All</option>
+                                <option value="Active">Active</option>
+                                <option value="Expiring Soon">Expiring Soon</option>
+                                <option value="Expired">Expired</option>
+                                <option value="Paid">Paid</option>
+                                <option value="Unpaid">Unpaid</option>
+                            </select>
+                            <button onclick="exportCustomersCSV()" class="sm:hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-medium">
+                                <i class="fa-solid fa-file-csv text-emerald-400"></i> CSV
+                            </button>
+                            <button onclick="document.getElementById('csvImportInput').click()" class="sm:hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 text-sm font-medium">
+                                <i class="fa-solid fa-file-import text-cyan-400"></i> Import
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Customers Table -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                        <div class="overflow-x-auto -mx-0.5">
+                            <table class="w-full min-w-[760px] text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-400 bg-slate-950/60">
+                                        <th class="px-5 py-3.5">Customer / PPPoE ID</th>
+                                        <th class="px-4 py-3.5">Area</th>
+                                        <th class="px-4 py-3.5">Phone</th>
+                                        <th class="px-4 py-3.5">Package &amp; Fee</th>
+                                        <th class="px-4 py-3.5">Expiry</th>
+                                        <th class="px-4 py-3.5">Status</th>
+                                        <th class="px-5 py-3.5 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="customersTableBody" class="divide-y divide-slate-800/70 text-sm">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="customersEmptyState" class="hidden p-10 text-center text-slate-400 text-sm">
+                            No customers match your current search or filter.
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. EXPIRY REMINDERS VIEW -->
+                <section id="view-reminders" class="tab-view hidden space-y-5 fade-in">
+                    <!-- Auto-Send Reminder Controls -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="flex items-start gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-robot"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <h3 class="text-sm font-bold text-white">Auto-Send Reminder Messages</h3>
+                                    <span id="autoReminderStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">OFF</span>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-0.5">Automatically queues reminders once per day for due/expiring customers when you open the dashboard.</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <label class="flex items-center gap-2 text-xs text-slate-300 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
+                                <span>Trigger &le;</span>
+                                <select id="autoReminderDays" onchange="saveAutoReminderConfig()" class="bg-transparent text-cyan-400 font-semibold focus:outline-none">
+                                    <option value="0" class="bg-slate-900">0d (Today/Overdue)</option>
+                                    <option value="1" class="bg-slate-900">1 day left</option>
+                                    <option value="3" class="bg-slate-900">3 days left</option>
+                                    <option value="5" class="bg-slate-900" selected>5 days left</option>
+                                </select>
+                            </label>
+                            <select id="autoReminderChannel" onchange="saveAutoReminderConfig()" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                                <option value="WhatsApp">WhatsApp</option>
+                                <option value="SIM SMS">SIM SMS</option>
+                            </select>
+                            <button type="button" onclick="toggleAutoReminder()" id="autoReminderToggleBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition-colors">
+                                Enable Auto-Send
+                            </button>
+                            <button type="button" onclick="runAutoReminderCheck(true)" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-colors">
+                                <i class="fa-solid fa-play mr-1"></i>Run Now
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-base font-bold text-white">Expiry Reminders Queue</h3>
+                            <p class="text-xs text-slate-400">Customers expiring within 5 days or already overdue.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="reminderBulkChannel" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                                <option value="WhatsApp">WhatsApp</option>
+                                <option value="SIM SMS">SIM SMS</option>
+                            </select>
+                            <button onclick="sendRemindersToAll()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors">
+                                <i class="fa-solid fa-paper-plane mr-1.5"></i>Send to All (&le; 5 Days)
+                            </button>
+                            <button onclick="openBulkReminderPreview()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors">
+                                <i class="fa-solid fa-layer-group mr-1.5"></i>Bulk Preview
+                            </button>
+                        </div>
+                    </div>
+                    <div id="remindersList" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Populated via JS -->
+                    </div>
+                </section>
+
+                <!-- 4. MESSAGES INBOX VIEW -->
+                <section id="view-inbox" class="tab-view hidden fade-in">
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[600px]">
+                        <!-- Thread List Sidebar -->
+                        <div class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col">
+                            <div class="p-3.5 border-b border-slate-800 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                                        <i class="fa-solid fa-inbox text-cyan-400"></i> Conversations
+                                    </h3>
+                                    <button onclick="openSimulateMsgModal()" class="text-[11px] text-cyan-400 hover:underline font-medium">
+                                        + Simulate Msg
+                                    </button>
+                                </div>
+                                <div class="flex gap-1.5">
+                                    <button id="inbox-filter-all" onclick="setInboxFilter('all')" class="flex-1 py-1.5 text-xs font-semibold rounded-lg">All</button>
+                                    <button id="inbox-filter-unread" onclick="setInboxFilter('unread')" class="flex-1 py-1.5 text-xs font-semibold rounded-lg">Unread</button>
+                                    <button id="inbox-filter-resolved" onclick="setInboxFilter('resolved')" class="flex-1 py-1.5 text-xs font-semibold rounded-lg">Resolved</button>
+                                </div>
+                            </div>
+                            <div id="inboxThreadList" class="divide-y divide-slate-800/70 overflow-y-auto max-h-[520px] flex-1">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Active Chat Panel -->
+                        <div class="lg:col-span-8 flex flex-col bg-slate-950/30">
+                            <!-- Empty State -->
+                            <div id="chatEmptyState" class="flex-1 flex flex-col items-center justify-center p-10 text-center text-slate-500">
+                                <i class="fa-regular fa-comments text-4xl text-slate-700 mb-3"></i>
+                                <p class="text-sm font-semibold text-slate-300">Select a conversation</p>
+                                <p class="text-xs mt-1">Choose a message thread from the left to view and reply via WhatsApp or SIM SMS.</p>
+                            </div>
+
+                            <!-- Active Thread View -->
+                            <div id="chatActiveView" class="hidden flex-1 flex-col h-full">
+                                <div class="p-4 border-b border-slate-800 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div id="chatAvatar" class="w-10 h-10 rounded-full bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-300 font-bold text-sm shrink-0">C</div>
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2">
+                                                <h4 id="chatCustomerName" class="text-sm font-bold text-white truncate">Customer Name</h4>
+                                                <span id="chatTypeBadge" class="text-[10px] px-2 py-0.5 rounded-full font-semibold">Type</span>
+                                            </div>
+                                            <p id="chatCustomerMeta" class="text-xs text-slate-400 font-mono truncate">--</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <button onclick="renewCustomerFromChat()" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition-colors">
+                                            <i class="fa-solid fa-rotate mr-1"></i> Renew +30d
+                                        </button>
+                                        <button id="chatResolveBtn" onclick="toggleResolveCurrentThread()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors">
+                                            <i class="fa-solid fa-check mr-1"></i> Resolve
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="chatMessagesContainer" class="flex-1 p-4 space-y-3 overflow-y-auto max-h-[380px]">
+                                    <!-- Populated via JS -->
+                                </div>
+
+                                <!-- Reply Input with Channel Toggle -->
+                                <form onsubmit="sendChatReply(event)" class="p-3 border-t border-slate-800 bg-slate-900/60 space-y-2">
+                                    <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+                                        <span>Reply Channel:</span>
+                                        <div class="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5">
+                                            <button type="button" id="reply-ch-whatsapp" onclick="setReplyChannel('WhatsApp')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white transition-colors">
+                                                <i class="fa-brands fa-whatsapp mr-1"></i>WhatsApp
+                                            </button>
+                                            <button type="button" id="reply-ch-sms" onclick="setReplyChannel('SIM SMS')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition-colors">
+                                                <i class="fa-solid fa-comment-sms mr-1"></i>SIM SMS
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <input type="text" id="chatReplyInput" placeholder="Type your reply to customer..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500">
+                                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold transition-all flex items-center gap-2">
+                                            <span>Send</span>
+                                            <i class="fa-solid fa-paper-plane text-xs"></i>
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 5. EMERGENCY AREA-WISE BROADCAST VIEW -->
+                <section id="view-emergency" class="tab-view hidden space-y-6 fade-in">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <!-- Broadcast Composer -->
+                        <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+                            <div>
+                                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-tower-broadcast text-rose-400"></i>
+                                    Announcements &amp; Emergency Area
+                                </h3>
+                                <p class="text-xs text-slate-400 mt-1">Send area-wise announcements, offers, or instant outage alerts via WhatsApp &amp; SIM SMS.</p>
+                            </div>
+
+                            <!-- Broadcast Type Toggle -->
+                            <div class="grid grid-cols-2 gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                                <button type="button" id="bc-mode-emergency" onclick="setBroadcastMode('emergency')" class="py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white transition-colors">
+                                    <i class="fa-solid fa-triangle-exclamation mr-1"></i>Emergency Outage
+                                </button>
+                                <button type="button" id="bc-mode-announcement" onclick="setBroadcastMode('announcement')" class="py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-colors">
+                                    <i class="fa-solid fa-bullhorn mr-1"></i>Announcement
+                                </button>
+                            </div>
+
+                            <!-- Area Multi-Select -->
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="text-xs font-semibold text-slate-300 uppercase tracking-wider">1. Select Area(s)</label>
+                                    <button type="button" onclick="toggleSelectAllEmergencyAreas()" class="text-[11px] text-cyan-400 hover:underline">Toggle All</button>
+                                </div>
+                                <div id="emergencyAreaCheckboxes" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <!-- Populated via JS -->
+                                </div>
+                            </div>
+
+                            <!-- Quick Templates -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">2. Quick Template</label>
+                                <div id="emergencyTemplatesGrid" class="grid grid-cols-2 gap-2">
+                                    <button type="button" onclick="applyEmergencyTemplate('fiber_cut')" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold text-left transition-colors">
+                                        <i class="fa-solid fa-scissors mr-1.5"></i>Fiber Cut / Outage
+                                    </button>
+                                    <button type="button" onclick="applyEmergencyTemplate('maintenance')" class="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold text-left transition-colors">
+                                        <i class="fa-solid fa-screwdriver-wrench mr-1.5"></i>OLT Maintenance
+                                    </button>
+                                    <button type="button" onclick="applyEmergencyTemplate('latency')" class="px-3 py-2 rounded-xl bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 text-orange-300 text-xs font-semibold text-left transition-colors">
+                                        <i class="fa-solid fa-gauge-high mr-1.5"></i>High Latency
+                                    </button>
+                                    <button type="button" onclick="applyEmergencyTemplate('restored')" class="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold text-left transition-colors">
+                                        <i class="fa-solid fa-circle-check mr-1.5"></i>Service Restored
+                                    </button>
+                                </div>
+                                <div id="announcementTemplatesGrid" class="hidden grid grid-cols-2 gap-2">
+                                    <button type="button" onclick="applyEmergencyTemplate('promo_offer')" class="px-3 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-semibold text-left transition-colors">
+                                        <i class="fa-solid fa-tags mr-1.5"></i>New Packages
+                                    </button>
+                                    <button type="button" onclick="applyEmergencyTemplate('billing_notice')" class="px-3 py-2 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-300 text-xs font-semibold text-left transition-colors">
+                                        <i class="fa-solid fa-file-invoice-dollar mr-1.5"></i>Billing Notice
+                                    </button>
+                                    <button type="button" onclick="applyEmergencyTemplate('holiday_wish')" class="px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-semibold text-left transition-colors">
+                                        <i class="fa-solid fa-star mr-1.5"></i>Holiday / Eid Wish
+                                    </button>
+                                    <button type="button" onclick="applyEmergencyTemplate('upgrade_notice')" class="px-3 py-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 text-purple-300 text-xs font-semibold text-left transition-colors">
+                                        <i class="fa-solid fa-rocket mr-1.5"></i>Speed Upgrade
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- ETA & Channel -->
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-400 mb-1">Estimated Time (ETA)</label>
+                                    <input type="text" id="emergencyETA" value="2 hours" oninput="renderEmergencyQueue()" placeholder="e.g. 2 hours" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-400 mb-1">Broadcast Channel</label>
+                                    <select id="emergencyChannel" onchange="renderEmergencyQueue()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                                        <option value="Both">Both (WhatsApp + SIM)</option>
+                                        <option value="WhatsApp">WhatsApp Only</option>
+                                        <option value="SIM SMS">SIM SMS Only</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Message Text -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">3. Alert Message</label>
+                                <textarea id="emergencyMessage" rows="4" oninput="renderEmergencyQueue()" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-cyan-500"></textarea>
+                                <p class="text-[10px] text-slate-500 mt-1">Placeholders: <code class="text-cyan-400">{name}</code>, <code class="text-cyan-400">{area}</code>, <code class="text-cyan-400">{eta}</code></p>
+                            </div>
+
+                            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
+                                <button id="logBroadcastBtn" onclick="logEmergencyOutage()" class="flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-colors">
+                                    <i class="fa-solid fa-triangle-exclamation mr-1"></i> Log Active Outage
+                                </button>
+                                <button onclick="copyAllEmergencyNumbers()" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors">
+                                    <i class="fa-regular fa-copy mr-1"></i> Copy All #
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Recipient Queue -->
+                        <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                <div>
+                                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                        <i class="fa-solid fa-users-viewfinder text-cyan-400"></i>
+                                        Recipient Queue (<span id="emergencyQueueCount">0</span>)
+                                    </h3>
+                                    <p class="text-xs text-slate-400 mt-0.5">Send one-click WhatsApp or SIM SMS directly to affected subscribers.</p>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="sendEmergencyToAll()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors">
+                                        <i class="fa-solid fa-paper-plane mr-1"></i> Send to All
+                                    </button>
+                                    <button onclick="markAllEmergencySent()" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition-colors">
+                                        <i class="fa-solid fa-check-double mr-1"></i> Mark All Sent
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="emergencyRecipientQueue" class="space-y-2.5 overflow-y-auto max-h-[500px] pr-1 flex-1">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Outage & Broadcast History -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+                        <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+                            Active Outages &amp; Broadcast History
+                        </h3>
+                        <div id="emergencyHistoryList" class="space-y-3">
+                            <!-- Populated via JS -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 6. SETTINGS & TEMPLATES VIEW -->
+                <section id="view-settings" class="tab-view hidden space-y-6 fade-in">
+                    <!-- Company Info & Areas -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-building text-cyan-400"></i> Company Info
+                            </h3>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1.5">ISP Name</label>
+                                <input type="text" id="setCompanyName" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1.5">Support Helpline / Phone</label>
+                                <input type="text" id="setCompanyPhone" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <button onclick="saveCompanyInfo()" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Save Company Info</button>
+                        </div>
+
+                        <!-- Manage Service Areas / Zones (Add, Edit, Delete) -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+                            <div>
+                                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-map-location-dot text-cyan-400"></i> Service Areas / Zones
+                                </h3>
+                                <p class="text-xs text-slate-400 mt-1">Add new locations, rename existing areas, or remove unused ones.</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <input type="text" id="newAreaInput" placeholder="Enter new area/location name..." onkeydown="if(event.key==='Enter'){event.preventDefault();addNewLocation();}" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500">
+                                <button type="button" onclick="addNewLocation()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition-colors">
+                                    <i class="fa-solid fa-plus mr-1"></i> Add Area
+                                </button>
+                            </div>
+                            <div id="settingsAreasChips" class="space-y-2 max-h-52 overflow-y-auto pr-1">
+                                <!-- Populated via JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-user-shield text-cyan-400"></i> Admin Credentials &amp; Security
+                            </h3>
+                            <p class="text-xs text-slate-400 mt-1">Update your administrator username and password. Changes apply immediately to your next login.</p>
+                        </div>
+                        <form onsubmit="updateAdminCredentials(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1.5">Admin Username</label>
+                                <input type="text" id="setAdminUsername" required minlength="3" placeholder="e.g. admin" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1.5">Current Password</label>
+                                <input type="password" id="setAdminCurrentPass" required placeholder="Verify current password" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-400 mb-1.5">New Password (min 6 chars)</label>
+                                <input type="password" id="setAdminNewPass" required minlength="6" placeholder="Enter new strong password" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            </div>
+                            <div class="md:col-span-3 flex justify-end">
+                                <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-cyan-500/20">
+                                    <i class="fa-solid fa-key mr-1.5"></i> Update Admin Credentials
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-base font-bold text-white">Demo Data Management</h3>
+                            <p class="text-xs text-slate-400 mt-1">All data is automatically saved in your browser's local storage. You can reset back to the default sample customers &amp; messages anytime.</p>
+                        </div>
+                        <button onclick="confirmResetDemoData()" class="px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs sm:text-sm font-semibold transition-colors shrink-0">
+                            <i class="fa-solid fa-rotate-left mr-1.5"></i> Reset Demo Data
+                        </button>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Quick Navigation Bar -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 flex items-center justify-around px-2 py-2 pb-safe">
+        <button onclick="switchTab('dashboard')" class="flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-medium text-slate-300 hover:text-cyan-400">
+            <i class="fa-solid fa-chart-pie text-base"></i>
+            <span>Dashboard</span>
+        </button>
+        <button onclick="switchTab('customers')" class="flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-medium text-slate-300 hover:text-cyan-400">
+            <i class="fa-solid fa-users text-base"></i>
+            <span>Customers</span>
+        </button>
+        <button onclick="switchTab('reminders')" class="flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-medium text-slate-300 hover:text-amber-400">
+            <i class="fa-solid fa-bell text-base"></i>
+            <span>Reminders</span>
+        </button>
+        <button onclick="switchTab('emergency')" class="flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-medium text-slate-300 hover:text-rose-400">
+            <i class="fa-solid fa-tower-broadcast text-base"></i>
+            <span>Alerts</span>
+        </button>
+        <button onclick="switchTab('settings')" class="flex flex-col items-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-medium text-slate-300 hover:text-cyan-400">
+            <i class="fa-solid fa-sliders text-base"></i>
+            <span>Settings</span>
+        </button>
+    </nav>
+
+    <!-- ================= MODALS ================= -->
+
+    <!-- Add / Edit Customer Modal -->
+    <div id="customerModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl fade-in">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <h3 id="customerModalTitle" class="text-lg font-bold text-white">Add New Customer</h3>
+                <button onclick="closeModal('customerModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="saveCustomer(event)" class="p-6 space-y-4">
+                <input type="hidden" id="custId">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Customer Name *</label>
+                        <input type="text" id="custName" required placeholder="e.g. Muhammad Usman" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Phone / WhatsApp *</label>
+                        <input type="text" id="custPhone" required placeholder="e.g. 923001234567" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">PPPoE Username / ID *</label>
+                        <input type="text" id="custUsername" required placeholder="e.g. ffn_usman01" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Area / Zone *</label>
+                        <div class="flex gap-1.5">
+                            <select id="custArea" required class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                                <!-- Populated via JS -->
+                            </select>
+                            <button type="button" onclick="quickAddAreaFromCustomerModal()" title="Add New Area" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-emerald-600 text-emerald-400 hover:text-white border border-slate-700 text-xs font-bold transition-colors shrink-0">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Package Plan</label>
+                        <select id="custPackage" onchange="onPackageChange()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            <option value="5 Mbps" data-fee="1000">5 Mbps — Rs. 1,000</option>
+                            <option value="7 Mbps" data-fee="1200">7 Mbps — Rs. 1,200</option>
+                            <option value="10 Mbps" data-fee="1500">10 Mbps — Rs. 1,500</option>
+                            <option value="20 Mbps" data-fee="2500">20 Mbps — Rs. 2,500</option>
+                            <option value="25 Mbps" data-fee="2900">25 Mbps — Rs. 2,900</option>
+                            <option value="30 Mbps" data-fee="3200">30 Mbps — Rs. 3,200</option>
+                            <option value="50 Mbps" data-fee="4500">50 Mbps — Rs. 4,500</option>
+                            <option value="100 Mbps" data-fee="7000">100 Mbps — Rs. 7,000</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Monthly Fee (Rs.)</label>
+                        <input type="number" id="custFee" required min="0" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Expiry Date *</label>
+                        <input type="date" id="custExpiry" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Payment Status</label>
+                        <select id="custPaymentStatus" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            <option value="Paid">Paid</option>
+                            <option value="Unpaid">Unpaid</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Remaining Amount (Rs.)</label>
+                    <input type="number" id="custRemaining" min="0" value="0" placeholder="0 if fully paid" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500">
+                </div>
+                <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-800">
+                    <button type="button" onclick="closeModal('customerModal')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20">Save Customer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Printable Invoice / Receipt Modal -->
+    <div id="receiptModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div id="receiptContent" class="bg-white text-slate-900 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl fade-in">
+            <!-- Header -->
+            <div class="bg-slate-900 text-white p-6 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center">
+                        <i class="fa-solid fa-wifi text-white"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg leading-tight">Fiber Flow <span class="text-cyan-400">Net</span></h3>
+                        <p class="text-[11px] text-slate-400">Official Payment Receipt</p>
+                    </div>
+                </div>
+                <span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider">PAID</span>
+            </div>
+
+            <!-- Body -->
+            <div class="p-6 space-y-4 text-sm">
+                <div class="flex justify-between text-xs text-slate-500 border-b border-slate-200 pb-3">
+                    <span>Receipt ID: <strong id="rec-id" class="text-slate-800 font-mono">#FFN-0000</strong></span>
+                    <span>Date: <strong id="rec-date" class="text-slate-800">--</strong></span>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Customer Name</span>
+                        <span id="rec-name" class="font-bold text-slate-900">--</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">PPPoE Username</span>
+                        <span id="rec-username" class="font-mono font-semibold text-slate-800">--</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Phone / WhatsApp</span>
+                        <span id="rec-phone" class="font-medium text-slate-800">--</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Package Plan</span>
+                        <span id="rec-package" class="font-semibold text-cyan-700">--</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Valid Until (New Expiry)</span>
+                        <span id="rec-expiry" class="font-bold text-emerald-700">--</span>
+                    </div>
+                </div>
+
+                <div class="bg-slate-100 rounded-xl p-4 flex items-center justify-between border border-slate-200 mt-2">
+                    <span class="font-semibold text-slate-700">Total Amount Paid</span>
+                    <span id="rec-amount" class="text-xl font-extrabold text-slate-900">Rs. 0</span>
+                </div>
+
+                <p class="text-center text-[11px] text-slate-500 pt-2">Thank you for choosing Fiber Flow Net! High-speed fiber internet service.</p>
+            </div>
+
+            <!-- Action Buttons (hidden on print) -->
+            <div class="no-print px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                <button onclick="closeModal('receiptModal')" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold">Close</button>
+                <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5">
+                    <i class="fa-solid fa-print"></i> Print / Save PDF
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Simulate Incoming Message Modal -->
+    <div id="simulateMsgModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl fade-in">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-comment-medical text-cyan-400"></i> Simulate Incoming Message
+                </h3>
+                <button onclick="closeModal('simulateMsgModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="submitSimulatedMessage(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">From Customer</label>
+                    <select id="simCustomerSelect" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                        <!-- Populated via JS -->
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Channel</label>
+                        <select id="simMsgChannel" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            <option value="WhatsApp">WhatsApp</option>
+                            <option value="SIM SMS">SIM SMS</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1.5">Message Category</label>
+                        <select id="simMsgType" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                            <option value="Payment Proof">Payment Proof / Receipt</option>
+                            <option value="Renewal Request">Renewal Request</option>
+                            <option value="Complaint">Speed / Connection Complaint</option>
+                            <option value="Inquiry">New Connection / Upgrade</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Message Text *</label>
+                    <textarea id="simMsgText" rows="3" required placeholder="e.g. Salam, I have sent Rs. 2,500 via JazzCash TID #8849201. Please renew my package." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('simulateMsgModal')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold">Receive Message</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Bulk Reminder Preview Modal -->
+    <!-- Edit Area Modal -->
+    <div id="areaModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm overflow-hidden shadow-2xl fade-in">
+            <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Edit Service Area</h3>
+                <button type="button" onclick="closeModal('areaModal')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="saveEditedArea(event)" class="p-6 space-y-4">
+                <input type="hidden" id="areaEditIndex">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-1.5">Area / Location Name *</label>
+                    <input type="text" id="areaEditName" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-cyan-500">
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal('areaModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Cancel</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-bold">Save Area</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Modal (No browser confirm/alert) -->
+    <div id="confirmModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-6 text-center shadow-2xl fade-in">
+            <div class="w-12 h-12 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto mb-4 text-xl">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 id="confirmTitle" class="text-base font-bold text-white">Are you sure?</h3>
+            <p id="confirmMessage" class="text-xs text-slate-400 mt-1.5 mb-6">This action cannot be undone.</p>
+            <div class="flex gap-3 justify-center">
+                <button onclick="closeModal('confirmModal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium">Cancel</button>
+                <button id="confirmActionBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- ================= APPLICATION LOGIC ================= -->
+    <script>
+        // Storage Keys
+        const API_URL = 'fiber_flow_net_api.php'; // Set to your PHP server URL when deployed
+        let useSqlApi = false;
+        const STORAGE_KEYS = {
+            customers: 'ffn_customers_v3',
+            messages: 'ffn_messages_v3',
+            templates: 'ffn_templates_v2',
+            areas: 'ffn_areas_v2',
+            outages: 'ffn_outages_v3',
+            company: 'ffn_company_v2',
+            packages: 'ffn_packages_v2',
+            autoReminder: 'ffn_auto_reminder_v1'
+        };
+
+        const DEFAULT_AUTO_REMINDER = {
+            enabled: false,
+            daysThreshold: 5,
+            channel: 'WhatsApp',
+            lastRunDate: null
+        };
+
+        const DEFAULT_PACKAGES = [
+            { name: '5 Mbps', speed_mbps: 5, fee: 1000 },
+            { name: '7 Mbps', speed_mbps: 7, fee: 1200 },
+            { name: '10 Mbps', speed_mbps: 10, fee: 1500 },
+            { name: '20 Mbps', speed_mbps: 20, fee: 2500 },
+            { name: '25 Mbps', speed_mbps: 25, fee: 2900 },
+            { name: '30 Mbps', speed_mbps: 30, fee: 3200 },
+            { name: '50 Mbps', speed_mbps: 50, fee: 4500 },
+            { name: '100 Mbps', speed_mbps: 100, fee: 7000 }
+        ];
+
+        const DEFAULT_COMPANY = {
+            name: 'Fiber Flow Net',
+            phone: '+92 300 0000000'
+        };
+
+        const DEFAULT_AREAS = [
+            'Faisalabad Sadar',
+            'Gulberg',
+            'Peoples Colony',
+            'Batala Colony',
+            'Madina Town',
+            'D Ground'
+        ];
+
+        const DEFAULT_TEMPLATES = {
+            friendly: "Assalam-o-Alaikum {name}, this is a friendly reminder from Fiber Flow Net. Your {package} package (ID: {username}) of Rs. {fee} is due on {expiry_date}. Please pay on time to enjoy uninterrupted service.",
+            urgent: "URGENT NOTICE: Dear {name}, your Fiber Flow Net {package} connection (ID: {username}) has expired/is expiring on {expiry_date}. Please clear your dues of Rs. {fee} immediately to avoid disconnection.",
+            confirmation: "Thank you {name}! We have received your payment of Rs. {fee} for {package} (ID: {username}). Your Fiber Flow Net connection is active until {expiry_date}."
+        };
+
+        const EMERGENCY_TEMPLATES = {
+            fiber_cut: "EMERGENCY ALERT: Dear {name}, there is a temporary fiber cut affecting {area}. Our splicing team is already on-site working to restore your Fiber Flow Net connection. Estimated restoration time: {eta}. We apologize for the inconvenience.",
+            maintenance: "MAINTENANCE NOTICE: Dear {name}, scheduled power/OLT maintenance is underway in {area}. Service may experience brief interruptions. Estimated completion: {eta}. Thank you for your patience — Fiber Flow Net.",
+            latency: "NETWORK UPDATE: Dear {name}, we are experiencing high latency / slow browsing in {area}. Our engineers are actively rerouting traffic. Expected fix: {eta}. Thank you for bearing with Fiber Flow Net.",
+            restored: "SERVICE RESTORED: Dear {name}, Fiber Flow Net services in {area} have been fully restored and are running normally. Please restart your router if needed. Thank you for your patience!",
+            promo_offer: "ANNOUNCEMENT: Dear {name}, Fiber Flow Net is now offering upgraded high-speed packages in {area}: 5, 7, 10, 20, 25, 30, 50 & 100 Mbps! Contact us to upgrade your plan today.",
+            billing_notice: "BILLING NOTICE: Dear {name}, please clear your monthly Fiber Flow Net bill on time to enjoy uninterrupted service in {area}. Thank you for staying with us!",
+            holiday_wish: "GREETINGS: Dear {name}, warm wishes to you and your family in {area} from the entire Fiber Flow Net team! Enjoy seamless connectivity this season.",
+            upgrade_notice: "SPEED UPGRADE: Dear {name}, enjoy faster browsing and streaming in {area}! Upgrade your Fiber Flow Net package today by replying to this message."
+        };
+
+        // Helper: Return YYYY-MM-DD offset by N days from today
+        function dateOffset(days = 0) {
+            const d = new Date();
+            d.setHours(0, 0, 0, 0);
+            d.setDate(d.getDate() + days);
+            return d.toISOString().split('T')[0];
+        }
+
+        // Security helper: Escape HTML to prevent XSS in dynamic templates
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Default Empty Customers (Clean state for testing)
+        function getDefaultCustomers() {
+            return [];
+        }
+
+        // Default Empty Messages (Clean state for testing)
+        function getDefaultMessages() {
+            return [];
+        }
+
+        // Helper: Difference in days between today and target date
+        function daysUntil(dateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const target = new Date(dateStr + 'T00:00:00');
+            return Math.round((target - today) / (1000 * 60 * 60 * 24));
+        }
+
+        // Helper: Determine customer connection status
+        function getCustomerStatus(c) {
+            const diff = daysUntil(c.expiry);
+            if (diff < 0) return 'Expired';
+            if (diff <= 3) return 'Expiring Soon';
+            return 'Active';
+        }
+
+        // Global State
+        let customers = [];
+        let messages = [];
+        let templates = { ...DEFAULT_TEMPLATES };
+        let areas = [...DEFAULT_AREAS];
+        let packages = DEFAULT_PACKAGES.map(p => ({ ...p }));
+        let outages = [];
+        let company = { ...DEFAULT_COMPANY };
+        let currentTab = 'dashboard';
+        let inboxFilter = 'all';
+        let activeThreadId = null;
+        let replyChannel = 'WhatsApp';
+        let selectedEmergencyAreas = new Set();
+        let emergencySentIds = new Set();
+        let broadcastMode = 'emergency';
+        let autoReminderConfig = { ...DEFAULT_AUTO_REMINDER };
+        let pendingResetOtp = null;
+        let pendingResetEmail = '';
+        function loadData() {
+            try {
+                const c = localStorage.getItem(STORAGE_KEYS.customers);
+                customers = c ? JSON.parse(c) : getDefaultCustomers();
+
+                const m = localStorage.getItem(STORAGE_KEYS.messages);
+                messages = m ? JSON.parse(m) : getDefaultMessages();
+
+                const t = localStorage.getItem(STORAGE_KEYS.templates);
+                templates = t ? { ...DEFAULT_TEMPLATES, ...JSON.parse(t) } : { ...DEFAULT_TEMPLATES };
+
+                const a = localStorage.getItem(STORAGE_KEYS.areas);
+                areas = a ? JSON.parse(a) : [...DEFAULT_AREAS];
+
+                const p = localStorage.getItem(STORAGE_KEYS.packages);
+                packages = p ? JSON.parse(p) : DEFAULT_PACKAGES.map(pkg => ({ ...pkg }));
+
+                const o = localStorage.getItem(STORAGE_KEYS.outages);
+                outages = o ? JSON.parse(o) : [];
+
+                const comp = localStorage.getItem(STORAGE_KEYS.company);
+                company = comp ? { ...DEFAULT_COMPANY, ...JSON.parse(comp) } : { ...DEFAULT_COMPANY };
+
+                const ar = localStorage.getItem(STORAGE_KEYS.autoReminder);
+                autoReminderConfig = ar ? { ...DEFAULT_AUTO_REMINDER, ...JSON.parse(ar) } : { ...DEFAULT_AUTO_REMINDER };
+            } catch (err) {
+                customers = getDefaultCustomers();
+                messages = getDefaultMessages();
+                templates = { ...DEFAULT_TEMPLATES };
+                areas = [...DEFAULT_AREAS];
+                packages = DEFAULT_PACKAGES.map(pkg => ({ ...pkg }));
+                outages = [];
+                company = { ...DEFAULT_COMPANY };
+                autoReminderConfig = { ...DEFAULT_AUTO_REMINDER };
+            }
+            populateTemplateInputs();
+            populateSettingsInputs();
+            renderPackageSelectOptions();
+            renderSettingsPackages();
+            renderAutoReminderUI();
+            updateBadges();
+        }
+
+        // Save Data to localStorage
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.customers, JSON.stringify(customers));
+                localStorage.setItem(STORAGE_KEYS.messages, JSON.stringify(messages));
+                localStorage.setItem(STORAGE_KEYS.templates, JSON.stringify(templates));
+                localStorage.setItem(STORAGE_KEYS.areas, JSON.stringify(areas));
+                localStorage.setItem(STORAGE_KEYS.packages, JSON.stringify(packages));
+                localStorage.setItem(STORAGE_KEYS.outages, JSON.stringify(outages));
+                localStorage.setItem(STORAGE_KEYS.company, JSON.stringify(company));
+                localStorage.setItem(STORAGE_KEYS.autoReminder, JSON.stringify(autoReminderConfig));
+            } catch (err) {
+                console.error('Failed to save data to localStorage:', err);
+            }
+            updateBadges();
+        }
+
+        // Populate Template textareas in Settings
+        function populateTemplateInputs() {
+            const friendlyEl = document.getElementById('tpl-friendly');
+            const urgentEl = document.getElementById('tpl-urgent');
+            const confirmEl = document.getElementById('tpl-confirmation');
+            if (friendlyEl) friendlyEl.value = templates.friendly || DEFAULT_TEMPLATES.friendly;
+            if (urgentEl) urgentEl.value = templates.urgent || DEFAULT_TEMPLATES.urgent;
+            if (confirmEl) confirmEl.value = templates.confirmation || DEFAULT_TEMPLATES.confirmation;
+        }
+
+        // Populate Area dropdowns in Customers Filter and Add/Edit Modal
+        function populateAreaDropdowns() {
+            const filterEl = document.getElementById('customerAreaFilter');
+            if (filterEl) {
+                const currentVal = filterEl.value || 'All';
+                filterEl.innerHTML = `<option value="All">Area: All</option>` +
+                    areas.map(a => `<option value="${a}">${a}</option>`).join('');
+                filterEl.value = areas.includes(currentVal) ? currentVal : 'All';
+            }
+
+            const custAreaEl = document.getElementById('custArea');
+            if (custAreaEl) {
+                const currentVal = custAreaEl.value;
+                custAreaEl.innerHTML = areas.map(a => `<option value="${a}">${a}</option>`).join('');
+                if (currentVal && areas.includes(currentVal)) custAreaEl.value = currentVal;
+            }
+        }
+
+        // Toggle an Area checkbox in Emergency & Announcements
+        function toggleEmergencyArea(area) {
+            if (selectedEmergencyAreas.has(area)) selectedEmergencyAreas.delete(area);
+            else selectedEmergencyAreas.add(area);
+            renderEmergencyView();
+        }
+
+        // Restore saved login state on load (prevents ReferenceError on window.onload)
+        function checkAuthState() {
+            const loginScreen = document.getElementById('loginScreen');
+            if (!loginScreen) return;
+            const isLoggedIn = localStorage.getItem('ffn_logged_in') === 'true';
+            loginScreen.classList.toggle('hidden', isLoggedIn);
+        }
+
+        // Safe fallback renderers in case Reminders/Inbox lists are opened before full hydration
+        function renderReminders() {
+            const container = document.getElementById('remindersList');
+            if (!container) return;
+            const dueCustomers = customers.filter(c => daysUntil(c.expiry) <= 5);
+            if (!dueCustomers.length) {
+                container.innerHTML = `<div class="col-span-full bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">No customers expiring within 5 days.</div>`;
+                return;
+            }
+            container.innerHTML = dueCustomers.map(c => {
+                const diff = daysUntil(c.expiry);
+                const msg = (diff < 0 ? templates.urgent : templates.friendly)
+                    .replaceAll('{name}', c.name)
+                    .replaceAll('{package}', c.package)
+                    .replaceAll('{fee}', c.fee)
+                    .replaceAll('{expiry_date}', c.expiry)
+                    .replaceAll('{username}', c.username);
+                const cleanPhone = String(c.phone || '').replace(/\D/g, '');
+                return `
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <h4 class="text-sm font-bold text-white">${c.name}</h4>
+                                <p class="text-xs font-mono text-cyan-400">${c.username} • ${c.area || 'Unassigned'}</p>
+                            </div>
+                            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full ${diff < 0 ? 'bg-rose-500/15 text-rose-400' : 'bg-amber-500/15 text-amber-400'}">
+                                ${diff < 0 ? `${Math.abs(diff)}d overdue` : `${diff}d left`}
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-300 bg-slate-950 border border-slate-800 rounded-xl p-3">${msg}</p>
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex gap-2">
+                                <a href="https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}" target="_blank" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">WhatsApp</a>
+                                <a href="sms:+${cleanPhone}?body=${encodeURIComponent(msg)}" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">SIM SMS</a>
+                            </div>
+                            <button onclick="markPaidAndRenew('${c.id}')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-semibold">Renew +30d</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Sequentially launch WhatsApp/SIM SMS reminders for all due customers & log reminder metadata
+        function sendRemindersToAll() {
+            const dueCustomers = customers.filter(c => daysUntil(c.expiry) <= 5);
+            if (!dueCustomers.length) {
+                showToast('No due or expiring customers to remind.', 'info');
+                return;
+            }
+
+            const channel = document.getElementById('reminderBulkChannel')?.value || 'WhatsApp';
+            const todayStr = dateOffset(0);
+            let launched = 0;
+
+            dueCustomers.forEach((c, idx) => {
+                const diff = daysUntil(c.expiry);
+                const msg = (diff < 0 ? templates.urgent : templates.friendly)
+                    .replaceAll('{name}', c.name)
+                    .replaceAll('{package}', c.package)
+                    .replaceAll('{fee}', c.fee)
+                    .replaceAll('{expiry_date}', c.expiry)
+                    .replaceAll('{username}', c.username);
+                const cleanPhone = String(c.phone || '').replace(/\D/g, '');
+                if (!cleanPhone) return;
+
+                const url = channel === 'SIM SMS'
+                    ? `sms:+${cleanPhone}?body=${encodeURIComponent(msg)}`
+                    : `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+
+                setTimeout(() => {
+                    window.open(url, channel === 'SIM SMS' ? '_self' : '_blank', 'noopener,noreferrer');
+                }, idx * 350);
+
+                c.lastReminded = todayStr;
+                c.lastRemindedChannel = channel;
+                launched++;
+
+                if (useSqlApi && /^\d+$/.test(String(c.id))) {
+                    fetch(`${API_URL}?action=log_reminder`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: Number(c.id), channel })
+                    }).catch(() => {});
+                }
+            });
+
+            saveData();
+            renderReminders();
+            showToast(`Queued ${launched} ${channel} reminder(s) for customers expiring within 5 days!`, 'success');
+        }
+
+        function renderInbox() {
+            const listEl = document.getElementById('inboxThreadList');
+            if (!listEl) return;
+
+            ['all', 'unread', 'resolved'].forEach(key => {
+                const btn = document.getElementById(`inbox-filter-${key}`);
+                if (!btn) return;
+                const active = inboxFilter === key;
+                btn.className = `flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors ${active ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30' : 'bg-slate-950 text-slate-400 hover:text-white'}`;
+            });
+
+            const filtered = messages.filter(m => {
+                if (inboxFilter === 'unread') return !!m.unread;
+                if (inboxFilter === 'resolved') return !!m.resolved;
+                return true;
+            });
+
+            if (!filtered.length) {
+                listEl.innerHTML = `<p class="p-6 text-center text-xs text-slate-500">No conversations in this filter.</p>`;
+                renderActiveChat(null);
+                return;
+            }
+
+            listEl.innerHTML = filtered.map(m => {
+                const cust = customers.find(c => c.id === m.customerId) || { name: 'Unknown' };
+                const last = m.thread[m.thread.length - 1];
+                const selected = m.id === activeThreadId;
+                return `
+                    <button type="button" onclick="selectThread('${m.id}')" class="w-full text-left p-3.5 transition-colors ${selected ? 'bg-cyan-500/10' : 'hover:bg-slate-800/50'}">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-semibold text-white truncate">${cust.name}</span>
+                            <span class="text-[10px] text-slate-500 shrink-0">${m.updatedAt}</span>
+                        </div>
+                        <p class="text-xs text-slate-400 truncate mt-1">${last ? last.text : ''}</p>
+                    </button>
+                `;
+            }).join('');
+
+            if (!activeThreadId || !filtered.some(m => m.id === activeThreadId)) {
+                activeThreadId = filtered[0].id;
+            }
+            renderActiveChat(activeThreadId);
+        }
+
+        // Initialize App on Load
+        window.onload = function() {
+            checkAuthState();
+            loadData();
+            syncFromSqlApi();
+            populateAreaDropdowns();
+            applyEmergencyTemplate('fiber_cut');
+            switchTab('dashboard');
+            if (autoReminderConfig.enabled && localStorage.getItem('ffn_logged_in') === 'true') {
+                setTimeout(() => runAutoReminderCheck(false), 800);
+            }
+        };
+
+        function renderAutoReminderUI() {
+            const badge = document.getElementById('autoReminderStatusBadge');
+            const toggleBtn = document.getElementById('autoReminderToggleBtn');
+            const daysEl = document.getElementById('autoReminderDays');
+            const chEl = document.getElementById('autoReminderChannel');
+            if (daysEl) daysEl.value = String(autoReminderConfig.daysThreshold ?? 3);
+            if (chEl) chEl.value = autoReminderConfig.channel || 'WhatsApp';
+
+            if (badge) {
+                badge.textContent = autoReminderConfig.enabled ? 'ON' : 'OFF';
+                badge.className = autoReminderConfig.enabled
+                    ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                    : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400';
+            }
+            if (toggleBtn) {
+                toggleBtn.textContent = autoReminderConfig.enabled ? 'Disable Auto-Send' : 'Enable Auto-Send';
+                toggleBtn.className = autoReminderConfig.enabled
+                    ? 'px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold transition-colors'
+                    : 'px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors';
+            }
+        }
+
+        function saveAutoReminderConfig() {
+            autoReminderConfig.daysThreshold = Number(document.getElementById('autoReminderDays')?.value ?? 3);
+            autoReminderConfig.channel = document.getElementById('autoReminderChannel')?.value || 'WhatsApp';
+            saveData();
+            renderAutoReminderUI();
+            showToast('Auto-send reminder settings saved.', 'info');
+        }
+
+        function toggleAutoReminder() {
+            autoReminderConfig.enabled = !autoReminderConfig.enabled;
+            saveData();
+            renderAutoReminderUI();
+            showToast(
+                autoReminderConfig.enabled
+                    ? 'Auto-Send Reminders ENABLED! Checking eligible customers...'
+                    : 'Auto-Send Reminders disabled.',
+                autoReminderConfig.enabled ? 'success' : 'info'
+            );
+            if (autoReminderConfig.enabled) {
+                runAutoReminderCheck(true);
+            }
+        }
+
+        function runAutoReminderCheck(forceManual = false) {
+            if (!forceManual && !autoReminderConfig.enabled) return;
+
+            const todayStr = dateOffset(0);
+            if (!forceManual && autoReminderConfig.lastRunDate === todayStr) return;
+
+            const threshold = Number(autoReminderConfig.daysThreshold ?? 3);
+            const channel = autoReminderConfig.channel || 'WhatsApp';
+
+            const targets = customers.filter(c => {
+                const diff = daysUntil(c.expiry);
+                const isDue = diff <= threshold;
+                const alreadyRemindedToday = c.lastReminded === todayStr;
+                return isDue && !alreadyRemindedToday;
+            });
+
+            if (!targets.length) {
+                if (forceManual) {
+                    showToast('All due customers have already been reminded today!', 'info');
+                }
+                return;
+            }
+
+            let launched = 0;
+            targets.forEach((c, idx) => {
+                const diff = daysUntil(c.expiry);
+                const msg = (diff < 0 ? templates.urgent : templates.friendly)
+                    .replaceAll('{name}', c.name)
+                    .replaceAll('{package}', c.package)
+                    .replaceAll('{fee}', c.fee)
+                    .replaceAll('{expiry_date}', c.expiry)
+                    .replaceAll('{username}', c.username);
+                const cleanPhone = String(c.phone || '').replace(/\D/g, '');
+                if (!cleanPhone) return;
+
+                const url = channel === 'SIM SMS'
+                    ? `sms:+${cleanPhone}?body=${encodeURIComponent(msg)}`
+                    : `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+
+                setTimeout(() => {
+                    window.open(url, channel === 'SIM SMS' ? '_self' : '_blank', 'noopener,noreferrer');
+                }, idx * 400);
+
+                c.lastReminded = todayStr;
+                c.lastRemindedChannel = channel;
+                launched++;
+
+                if (useSqlApi && /^\d+$/.test(String(c.id))) {
+                    fetch(`${API_URL}?action=log_reminder`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: Number(c.id), channel })
+                    }).catch(() => {});
+                }
+            });
+
+            autoReminderConfig.lastRunDate = todayStr;
+            saveData();
+            if (currentTab === 'reminders') renderReminders();
+            showToast(`Auto-Send queued ${launched} ${channel} reminder(s)!`, 'success');
+        }
+
+        // Sync dashboard data from PHP/MySQL API when deployed on a server
+        async function syncFromSqlApi() {
+            if (location.protocol === 'file:') return;
+            try {
+                const res = await fetch(`${API_URL}?action=bootstrap`);
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data.success) return;
+                useSqlApi = true;
+                if (Array.isArray(data.customers)) customers = data.customers;
+                if (Array.isArray(data.areas) && data.areas.length) areas = data.areas;
+                if (Array.isArray(data.packages) && data.packages.length) {
+                    packages = data.packages.map(p => ({
+                        name: p.name,
+                        speed_mbps: Number(p.speed_mbps) || 0,
+                        fee: Number(p.monthly_fee) || 0
+                    }));
+                }
+                if (data.company) company = { ...DEFAULT_COMPANY, ...data.company };
+                if (data.templates) templates = { ...DEFAULT_TEMPLATES, ...data.templates };
+                saveData();
+                populateTemplateInputs();
+                populateSettingsInputs();
+                populateAreaDropdowns();
+                renderPackageSelectOptions();
+                if (currentTab === 'dashboard') renderDashboard();
+            } catch (err) {
+                console.warn('SQL API sync unavailable, using local storage.', err);
+            }
+        }
+
+        async function refreshTotalUnpaidKpi() {
+            if (!useSqlApi || location.protocol === 'file:') return;
+            try {
+                const res = await fetch(`${API_URL}?action=total_unpaid`);
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data.success) return;
+                const countEl = document.getElementById('kpi-unpaid-count');
+                const amtEl = document.getElementById('kpi-unpaid-amount');
+                if (countEl) countEl.textContent = data.total_unpaid_customers;
+                if (amtEl) amtEl.innerHTML = `${formatPKR(data.total_unpaid_amount)} pending &rarr;`;
+            } catch (_) {}
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const lockUntil = Number(sessionStorage.getItem('ffn_login_lock_until') || 0);
+            const errEl = document.getElementById('loginError');
+            if (Date.now() < lockUntil) {
+                const secs = Math.ceil((lockUntil - Date.now()) / 1000);
+                errEl.textContent = `Too many failed attempts. Please wait ${secs}s before trying again.`;
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const user = document.getElementById('loginUsername').value.trim();
+            const pass = document.getElementById('loginPassword').value;
+            const savedUser = localStorage.getItem('ffn_admin_user') || 'ranakhr';
+            const savedPass = localStorage.getItem('ffn_admin_pass') || '1122';
+
+            if (useSqlApi && location.protocol !== 'file:') {
+                try {
+                    const res = await fetch(`${API_URL}?action=login`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username: user, password: pass })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        sessionStorage.removeItem('ffn_login_attempts');
+                        sessionStorage.removeItem('ffn_login_lock_until');
+                        localStorage.setItem('ffn_logged_in', 'true');
+                        localStorage.setItem('ffn_admin_user', data.admin?.username || user);
+                        errEl.classList.add('hidden');
+                        document.getElementById('loginScreen').classList.add('hidden');
+                        document.getElementById('loginPassword').value = '';
+                        showToast(`Welcome back, ${escapeHtml(data.admin?.full_name || user)}!`, 'success');
+                        return;
+                    } else {
+                        const attempts = Number(sessionStorage.getItem('ffn_login_attempts') || 0) + 1;
+                        sessionStorage.setItem('ffn_login_attempts', String(attempts));
+                        if (attempts >= 5) {
+                            sessionStorage.setItem('ffn_login_lock_until', String(Date.now() + 30000));
+                            sessionStorage.setItem('ffn_login_attempts', '0');
+                            errEl.textContent = 'Too many failed attempts. Login locked for 30 seconds.';
+                        } else {
+                            errEl.textContent = data.error || 'Invalid username or password.';
+                        }
+                        errEl.classList.remove('hidden');
+                        return;
+                    }
+                } catch (_) {
+                    // Fallback to localStorage check when PHP API is unreachable
+                }
+            }
+
+            if (user === savedUser && pass === savedPass) {
+                sessionStorage.removeItem('ffn_login_attempts');
+                sessionStorage.removeItem('ffn_login_lock_until');
+                localStorage.setItem('ffn_logged_in', 'true');
+                errEl.classList.add('hidden');
+                document.getElementById('loginScreen').classList.add('hidden');
+                document.getElementById('loginPassword').value = '';
+                showToast(`Welcome back, ${escapeHtml(user)}!`, 'success');
+            } else {
+                const attempts = Number(sessionStorage.getItem('ffn_login_attempts') || 0) + 1;
+                sessionStorage.setItem('ffn_login_attempts', String(attempts));
+                if (attempts >= 5) {
+                    sessionStorage.setItem('ffn_login_lock_until', String(Date.now() + 30000));
+                    sessionStorage.setItem('ffn_login_attempts', '0');
+                    errEl.textContent = 'Too many failed attempts. Login locked for 30 seconds.';
+                } else {
+                    errEl.textContent = `Invalid username or password (${5 - attempts} attempts left).`;
+                }
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        function openForgotPasswordModal() {
+            const errEl = document.getElementById('fpError');
+            if (errEl) errEl.classList.add('hidden');
+            const u = document.getElementById('loginUsername')?.value.trim() || 'ranakhr';
+            document.getElementById('fpUsername').value = u;
+            document.getElementById('fpEmail').value = localStorage.getItem('ffn_admin_email') || '';
+            document.getElementById('fpOtp').value = '';
+            document.getElementById('fpNewPassword').value = '';
+            document.getElementById('fpConfirmPassword').value = '';
+            pendingResetOtp = null;
+            openModal('forgotPasswordModal');
+        }
+
+        async function sendResetOtpToGmail() {
+            const username = document.getElementById('fpUsername').value.trim();
+            const email = document.getElementById('fpEmail').value.trim();
+            const errEl = document.getElementById('fpError');
+            if (!email || !email.includes('@')) {
+                errEl.textContent = 'Please enter a valid Gmail address.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            errEl.classList.add('hidden');
+
+            const otp = String(Math.floor(100000 + Math.random() * 900000));
+            pendingResetOtp = otp;
+            pendingResetEmail = email;
+            localStorage.setItem('ffn_admin_email', email);
+
+            if (useSqlApi && location.protocol !== 'file:') {
+                try {
+                    const res = await fetch(`${API_URL}?action=send_reset_otp`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, email, otp })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        showToast(`Verification code sent to ${email}!`, 'success');
+                        return;
+                    }
+                } catch (_) {
+                    // Fallback to local preview OTP when mail server isn't configured
+                }
+            }
+
+            showToast(`OTP for ${email}: ${otp} (demo/local mode)`, 'info');
+        }
+
+        async function handleForgotPassword(e) {
+            e.preventDefault();
+            const username = document.getElementById('fpUsername').value.trim();
+            const email = document.getElementById('fpEmail').value.trim();
+            const otp = document.getElementById('fpOtp').value.trim();
+            const newPassword = document.getElementById('fpNewPassword').value;
+            const confirmPassword = document.getElementById('fpConfirmPassword').value;
+            const errEl = document.getElementById('fpError');
+
+            if (!pendingResetOtp || otp !== pendingResetOtp || email !== pendingResetEmail) {
+                errEl.textContent = 'Invalid or missing Gmail OTP. Click "Send OTP" first.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (newPassword !== confirmPassword) {
+                errEl.textContent = 'Passwords do not match.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (newPassword.length < 4) {
+                errEl.textContent = 'Password must be at least 4 characters.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (useSqlApi && location.protocol !== 'file:') {
+                try {
+                    const res = await fetch(`${API_URL}?action=forgot_password`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, newPassword })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                        errEl.textContent = data.error || 'Could not reset password.';
+                        errEl.classList.remove('hidden');
+                        return;
+                    }
+                } catch (_) {
+                    // Fallback to localStorage reset if API is unreachable
+                }
+            }
+
+            localStorage.setItem('ffn_admin_pass', newPassword);
+            pendingResetOtp = null;
+            errEl.classList.add('hidden');
+            closeModal('forgotPasswordModal');
+            document.getElementById('loginUsername').value = username;
+            document.getElementById('loginPassword').value = newPassword;
+            showToast('Password reset successfully via Gmail OTP! You can now sign in.', 'success');
+        }
+
+        function handleLogout() {
+            if (useSqlApi && location.protocol !== 'file:') {
+                fetch(`${API_URL}?action=logout`, { method: 'POST' }).catch(() => {});
+            }
+            localStorage.removeItem('ffn_logged_in');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            showToast('You have been logged out.', 'info');
+        }
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById('loginPassword');
+            const icon = document.getElementById('loginEyeIcon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash text-sm';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye text-sm';
+            }
+        }
+        // Update Sidebar Badges
+        function updateBadges() {
+            document.getElementById('badge-customers-count').textContent = customers.length;
+            const reminderCount = customers.filter(c => daysUntil(c.expiry) <= 5).length;
+            document.getElementById('badge-reminders-count').textContent = reminderCount;
+
+            const unreadCount = messages.filter(m => m.unread).length;
+            const unreadBadge = document.getElementById('badge-unread-count');
+            unreadBadge.textContent = unreadCount;
+            unreadBadge.classList.toggle('hidden', unreadCount === 0);
+
+            const activeOutages = outages.filter(o => o.status === 'Active').length;
+            const outageBadge = document.getElementById('badge-outage-count');
+            if (outageBadge) {
+                outageBadge.textContent = activeOutages;
+                outageBadge.classList.toggle('hidden', activeOutages === 0);
+            }
+        }
+
+        // Tab Navigation
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-all duration-150';
+            });
+            const activeBtn = document.getElementById(`nav-${tab}`);
+            if (activeBtn) {
+                activeBtn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/25 transition-all duration-150';
+            }
+
+            const titles = {
+                dashboard: 'Dashboard Overview',
+                customers: 'Customers & Billing',
+                reminders: 'Expiry Reminders (WhatsApp & SIM)',
+                inbox: 'Messages Inbox (WhatsApp & SIM)',
+                emergency: 'Announcements & Emergency Area',
+                settings: 'Templates & Settings'
+            };
+            document.getElementById('pageTitle').textContent = titles[tab] || 'Fiber Flow Net';
+
+            // Close sidebar on mobile
+            if (window.innerWidth < 1024) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebarBackdrop').classList.add('hidden');
+            }
+
+            // Re-render active view
+            if (tab === 'dashboard') renderDashboard();
+            if (tab === 'customers') renderCustomers();
+            if (tab === 'reminders') renderReminders();
+            if (tab === 'inbox') renderInbox();
+            if (tab === 'emergency') renderEmergencyView();
+        }
+
+        function toggleSidebar() {
+            const sb = document.getElementById('sidebar');
+            const bd = document.getElementById('sidebarBackdrop');
+            sb.classList.toggle('-translate-x-full');
+            bd.classList.toggle('hidden');
+        }
+
+        // Format Currency
+        function formatPKR(val) {
+            return 'Rs. ' + Number(val || 0).toLocaleString('en-PK');
+        }
+
+        // Toast Notification
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                success: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
+                error: 'bg-rose-500/15 border-rose-500/40 text-rose-300',
+                warning: 'bg-amber-500/15 border-amber-500/40 text-amber-300',
+                info: 'bg-slate-900 border-cyan-500/40 text-cyan-200'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-bell',
+                info: 'fa-circle-info'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border backdrop-blur-md shadow-xl text-xs sm:text-sm font-medium fade-in ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base shrink-0"></i><span>${escapeHtml(msg)}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // Modal Helpers
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // ================= 1. DASHBOARD RENDER =================
+        function renderDashboard() {
+            // Active Outage Banner
+            const activeOutage = outages.find(o => o.status === 'Active');
+            const banner = document.getElementById('dashboard-outage-banner');
+            if (banner) {
+                if (activeOutage) {
+                    banner.classList.remove('hidden');
+                    document.getElementById('outage-banner-title').textContent = `Active Outage Alert — ${activeOutage.areas.join(', ')}`;
+                    document.getElementById('outage-banner-desc').textContent = `${activeOutage.message} (ETA: ${activeOutage.eta || 'TBD'})`;
+                } else {
+                    banner.classList.add('hidden');
+                }
+            }
+
+            const total = customers.length;
+            let active = 0, expiring = 0, expired = 0, revenue = 0, pending = 0, paidCount = 0, unpaidCount = 0;
+
+            customers.forEach(c => {
+                const status = getCustomerStatus(c);
+                if (status === 'Active') active++;
+                else if (status === 'Expiring Soon') expiring++;
+                else if (status === 'Expired') expired++;
+
+                const rem = Number(c.remainingAmount || 0);
+                if (c.paymentStatus === 'Paid') {
+                    revenue += Number(c.fee) - rem;
+                    paidCount++;
+                    if (rem > 0) pending += rem;
+                } else {
+                    pending += rem > 0 ? rem : Number(c.fee);
+                    unpaidCount++;
+                }
+            });
+
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-active').textContent = active;
+            document.getElementById('kpi-expiring').textContent = expiring;
+            document.getElementById('kpi-expired').textContent = expired;
+            document.getElementById('kpi-pending').textContent = formatPKR(pending);
+            document.getElementById('kpi-paid-count').textContent = paidCount;
+            document.getElementById('kpi-paid-amount').innerHTML = `${formatPKR(revenue)} collected &rarr;`;
+            document.getElementById('kpi-unpaid-count').textContent = unpaidCount;
+            document.getElementById('kpi-unpaid-amount').innerHTML = `${formatPKR(pending)} pending &rarr;`;
+            refreshTotalUnpaidKpi();
+            // Progress bars
+            const paidPct = total ? Math.round((active / total) * 100) : 0;
+            const pendPct = total ? Math.round((expiring / total) * 100) : 0;
+            const expPct = total ? Math.max(0, 100 - paidPct - pendPct) : 0;
+
+            document.getElementById('bar-paid').style.width = paidPct + '%';
+            document.getElementById('bar-pending').style.width = pendPct + '%';
+            document.getElementById('bar-expired').style.width = expPct + '%';
+            document.getElementById('stat-paid-pct').textContent = paidPct + '%';
+            document.getElementById('stat-pending-pct').textContent = pendPct + '%';
+            document.getElementById('stat-expired-pct').textContent = expPct + '%';
+
+            // Area-Wise Breakdown
+            const areaContainer = document.getElementById('dashboard-area-breakdown');
+            if (areaContainer) {
+                areaContainer.innerHTML = areas.map(a => {
+                    const count = customers.filter(c => c.area === a).length;
+                    const activeCount = customers.filter(c => c.area === a && getCustomerStatus(c) === 'Active').length;
+                    const pct = total ? Math.round((count / total) * 100) : 0;
+                    return `
+                        <div class="space-y-1">
+                            <div class="flex justify-between text-xs">
+                                <span class="text-slate-300 font-medium truncate">${a}</span>
+                                <span class="text-slate-400 shrink-0"><strong class="text-cyan-400">${activeCount}</strong>/${count} active</span>
+                            </div>
+                            <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-cyan-500 to-blue-500 rounded-full" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Recent messages preview
+            const container = document.getElementById('dashboard-recent-messages');
+            const recent = messages.slice(0, 4);
+            if (!recent.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 py-6 text-center">No recent messages.</p>`;
+                return;
+            }
+            container.innerHTML = recent.map(m => {
+                const cust = customers.find(c => c.id === m.customerId) || { name: 'Unknown', username: '-' };
+                const lastMsg = m.thread[m.thread.length - 1];
+                return `
+                    <div onclick="openThreadFromDashboard('${m.id}')" class="p-3 rounded-xl bg-slate-950/60 hover:bg-slate-800/60 border border-slate-800/80 flex items-center gap-3 cursor-pointer transition-colors">
+                        <div class="w-9 h-9 rounded-full bg-slate-800 flex items-center justify-center text-cyan-400 font-bold text-xs shrink-0">
+                            ${cust.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-sm font-semibold text-white truncate flex items-center gap-1.5">
+                                    ${cust.name}
+                                    ${m.unread ? '<span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>' : ''}
+                                </p>
+                                <span class="text-[10px] text-slate-500 shrink-0">${m.updatedAt}</span>
+                            </div>
+                            <p class="text-xs text-slate-400 truncate mt-0.5">${lastMsg ? lastMsg.text : ''}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function filterCustomersAndOpen(filter) {
+            document.getElementById('customerFilter').value = filter;
+            switchTab('customers');
+        }
+
+        function openThreadFromDashboard(threadId) {
+            activeThreadId = threadId;
+            switchTab('inbox');
+            selectThread(threadId);
+        }
+
+        // ================= 2. CUSTOMERS & BILLING =================
+        function renderCustomers() {
+            const query = (document.getElementById('customerSearch').value || '').toLowerCase();
+            const filter = document.getElementById('customerFilter').value;
+            const areaFilter = document.getElementById('customerAreaFilter')?.value || 'All';
+
+            const filtered = customers.filter(c => {
+                const status = getCustomerStatus(c);
+                const matchesQuery = c.name.toLowerCase().includes(query) ||
+                                     c.phone.toLowerCase().includes(query) ||
+                                     c.username.toLowerCase().includes(query) ||
+                                     (c.area || '').toLowerCase().includes(query) ||
+                                     c.package.toLowerCase().includes(query);
+                if (!matchesQuery) return false;
+                if (areaFilter !== 'All' && c.area !== areaFilter) return false;
+                if (filter === 'All') return true;
+                if (filter === 'Paid' || filter === 'Unpaid') return c.paymentStatus === filter;
+                return status === filter;
+            });
+
+            const tbody = document.getElementById('customersTableBody');
+            const empty = document.getElementById('customersEmptyState');
+
+            if (!filtered.length) {
+                tbody.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map(c => {
+                const status = getCustomerStatus(c);
+                const diff = daysUntil(c.expiry);
+                const statusClasses = {
+                    'Active': 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+                    'Expiring Soon': 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+                    'Expired': 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                };
+                const payBadge = c.paymentStatus === 'Paid'
+                    ? '<span class="text-[10px] text-emerald-400 font-semibold ml-1"><i class="fa-solid fa-check-circle"></i> Paid</span>'
+                    : '<span class="text-[10px] text-rose-400 font-semibold ml-1"><i class="fa-solid fa-clock"></i> Unpaid</span>';
+                const remAmt = Number(c.remainingAmount || 0);
+                const remBadge = remAmt > 0
+                    ? `<p class="text-[11px] font-semibold text-amber-400 mt-0.5"><i class="fa-solid fa-coins mr-1"></i>Rem: ${formatPKR(remAmt)}</p>`
+                    : '';
+
+                const diffText = diff < 0 ? `${Math.abs(diff)}d ago` : (diff === 0 ? 'Today' : `in ${diff}d`);
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition-colors">
+                        <td class="px-5 py-3.5">
+                            <p class="font-semibold text-white">${c.name}</p>
+                            <p class="text-xs font-mono text-cyan-400/90 mt-0.5">${c.username}</p>
+                        </td>
+                        <td class="px-4 py-3.5">
+                            <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-300 bg-slate-800/80 border border-slate-700/60 px-2.5 py-1 rounded-lg">
+                                <i class="fa-solid fa-location-dot text-cyan-400 text-[10px]"></i>${c.area || 'Unassigned'}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3.5 text-slate-300 text-xs font-mono">${c.phone}</td>
+                        <td class="px-4 py-3.5">
+                            <span class="text-xs font-semibold text-white bg-slate-800 px-2 py-0.5 rounded-md">${c.package}</span>
+                            <p class="text-xs text-slate-300 mt-1">${formatPKR(c.fee)} ${payBadge}</p>
+                            ${remBadge}
+                        </td>
+                        <td class="px-4 py-3.5">
+                            <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-300 bg-slate-800/80 border border-slate-700/60 px-2.5 py-1 rounded-lg">
+                                <i class="fa-solid fa-location-dot text-cyan-400 text-[10px]"></i>${c.area || 'Unassigned'}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3.5 text-slate-300 text-xs font-mono">${c.phone}</td>
+                        <td class="px-4 py-3.5">
+                            <span class="text-xs font-semibold text-white bg-slate-800 px-2 py-0.5 rounded-md">${c.package}</span>
+                            <p class="text-xs text-slate-300 mt-1">${formatPKR(c.fee)} ${payBadge}</p>
+                        </td>
+                        <td class="px-4 py-3.5">
+                            <p class="text-xs font-medium text-slate-200">${c.expiry}</p>
+                            <p class="text-[11px] ${diff < 0 ? 'text-rose-400' : (diff <= 3 ? 'text-amber-400' : 'text-slate-500')}">${diffText}</p>
+                        </td>
+                        <td class="px-4 py-3.5">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusClasses[status]}">
+                                ${status}
+                            </span>
+                        </td>
+                        <td class="px-5 py-3.5 text-right">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="markPaidAndRenew('${c.id}')" title="Mark Paid & Renew +30 Days" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold transition-colors">
+                                    <i class="fa-solid fa-rotate mr-1"></i>Renew
+                                </button>
+                                <button onclick="openReceipt('${c.id}')" title="Print Receipt" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 transition-colors">
+                                    <i class="fa-solid fa-receipt"></i>
+                                </button>
+                                <button onclick="openCustomerModal('${c.id}')" title="Edit" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button onclick="confirmDeleteCustomer('${c.id}')" title="Delete" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function onPackageChange() {
+            const sel = document.getElementById('custPackage');
+            const fee = sel.options[sel.selectedIndex].getAttribute('data-fee');
+            document.getElementById('custFee').value = fee;
+        }
+
+        function openCustomerModal(id = null) {
+            populateAreaDropdowns();
+            if (id) {
+                const c = customers.find(x => x.id === id);
+                if (!c) return;
+                document.getElementById('customerModalTitle').textContent = 'Edit Customer';
+                document.getElementById('custId').value = c.id;
+                document.getElementById('custName').value = c.name;
+                document.getElementById('custPhone').value = c.phone;
+                document.getElementById('custUsername').value = c.username;
+                document.getElementById('custArea').value = c.area || areas[0];
+                document.getElementById('custPackage').value = c.package;
+                document.getElementById('custFee').value = c.fee;
+                document.getElementById('custExpiry').value = c.expiry;
+                document.getElementById('custPaymentStatus').value = c.paymentStatus;
+                document.getElementById('custRemaining').value = Number(c.remainingAmount || 0);
+            } else {
+                document.getElementById('customerModalTitle').textContent = 'Add New Customer';
+                document.getElementById('custId').value = '';
+                document.getElementById('custName').value = '';
+                document.getElementById('custPhone').value = '';
+                document.getElementById('custUsername').value = '';
+                document.getElementById('custArea').value = areas[0];
+                document.getElementById('custPackage').value = '20 Mbps';
+                document.getElementById('custFee').value = 2500;
+                document.getElementById('custExpiry').value = dateOffset(30);
+                document.getElementById('custPaymentStatus').value = 'Paid';
+                document.getElementById('custRemaining').value = 0;
+            }
+            openModal('customerModal');
+        }
+
+        function saveCustomer(e) {
+            e.preventDefault();
+            const id = document.getElementById('custId').value;
+            const data = {
+                name: document.getElementById('custName').value.trim(),
+                phone: document.getElementById('custPhone').value.trim().replace(/\D/g, ''),
+                username: document.getElementById('custUsername').value.trim(),
+                area: document.getElementById('custArea').value,
+                package: document.getElementById('custPackage').value,
+                fee: Number(document.getElementById('custFee').value),
+                expiry: document.getElementById('custExpiry').value,
+                paymentStatus: document.getElementById('custPaymentStatus').value,
+                remainingAmount: Math.max(0, Number(document.getElementById('custRemaining').value) || 0)
+            };
+
+            if (id) {
+                const idx = customers.findIndex(c => c.id === id);
+                if (idx !== -1) customers[idx] = { ...customers[idx], ...data };
+                showToast(`Updated ${data.name}`, 'success');
+            } else {
+                customers.unshift({ id: 'c_' + Date.now(), ...data, lastReminded: null, lastRemindedChannel: null });
+                showToast(`Added ${data.name} to Fiber Flow Net`, 'success');
+            }
+            saveData();
+            closeModal('customerModal');
+            renderCustomers();
+            if (currentTab === 'dashboard') renderDashboard();
+        }
+
+        function confirmDeleteCustomer(id) {
+            const c = customers.find(x => x.id === id);
+            if (!c) return;
+            document.getElementById('confirmTitle').textContent = `Delete ${c.name}?`;
+            document.getElementById('confirmMessage').textContent = `PPPoE ID "${c.username}" will be permanently removed.`;
+            document.getElementById('confirmActionBtn').onclick = () => {
+                customers = customers.filter(x => x.id !== id);
+                saveData();
+                closeModal('confirmModal');
+                renderCustomers();
+                showToast('Customer deleted.', 'info');
+            };
+            openModal('confirmModal');
+        }
+
+        function markPaidAndRenew(id) {
+            const c = customers.find(x => x.id === id);
+            if (!c) return;
+
+            const currentExp = new Date(c.expiry + 'T00:00:00');
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const baseDate = currentExp < today ? today : currentExp;
+            baseDate.setDate(baseDate.getDate() + 30);
+
+            c.expiry = baseDate.toISOString().split('T')[0];
+            c.paymentStatus = 'Paid';
+            c.remainingAmount = 0;
+
+            saveData();
+            showToast(`Renewed ${c.name} (+30 Days)!`, 'success');
+            if (currentTab === 'customers') renderCustomers();
+            if (currentTab === 'reminders') renderReminders();
+            if (currentTab === 'dashboard') renderDashboard();
+            openReceipt(c.id);
+        }
+
+        function openReceipt(id) {
+            const c = customers.find(x => x.id === id);
+            if (!c) return;
+            const recId = '#FFN-' + Math.floor(10000 + Math.random() * 90000);
+            document.getElementById('rec-id').textContent = recId;
+            document.getElementById('rec-date').textContent = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            document.getElementById('rec-name').textContent = c.name;
+            document.getElementById('rec-username').textContent = c.username;
+            document.getElementById('rec-phone').textContent = c.phone;
+            document.getElementById('rec-package').textContent = c.package;
+            document.getElementById('rec-expiry').textContent = c.expiry;
+            document.getElementById('rec-amount').textContent = formatPKR(c.fee);
+            openModal('receiptModal');
+        }
+
+        // Export CSV
+        function exportCustomersCSV() {
+            const headers = ['Name', 'Area', 'Phone', 'PPPoE Username', 'Package', 'Fee (PKR)', 'Expiry Date', 'Payment Status', 'Connection Status'];
+            const rows = customers.map(c => [
+                `"${c.name}"`,
+                `"${c.area || ''}"`,
+                c.phone,
+                c.username,
+                c.package,
+                c.fee,
+                c.expiry,
+                c.paymentStatus,
+                getCustomerStatus(c)
+            ].join(','));
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+            const link = document.createElement('a');
+            link.setAttribute('href', encodeURI(csvContent));
+            link.setAttribute('download', `FiberFlowNet_Customers_${dateOffset(0)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('CSV exported successfully!', 'success');
+        }
+
+        // Parse a single CSV line respecting quoted values
+        function parseCsvLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === ',' && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += ch;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+
+        // Handle CSV file upload & sync with MySQL API if connected
+        async function handleCsvFileImport(event) {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file) return;
+
+            try {
+                const text = await file.text();
+                const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                if (lines.length < 2) {
+                    showToast('CSV file is empty or missing rows.', 'error');
+                    return;
+                }
+
+                const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase());
+                const col = (names, fallbackIdx) => {
+                    for (const n of names) {
+                        const idx = headers.indexOf(n);
+                        if (idx !== -1) return idx;
+                    }
+                    return fallbackIdx;
+                };
+
+                const idxName = col(['name', 'customer name', 'full_name'], 0);
+                const idxArea = col(['area', 'zone', 'area / zone'], 1);
+                const idxPhone = col(['phone', 'mobile', 'whatsapp'], 2);
+                const idxUser = col(['pppoe username', 'username', 'pppoe_username', 'id'], 3);
+                const idxPkg = col(['package', 'plan'], 4);
+                const idxFee = col(['fee (pkr)', 'fee', 'monthly_fee', 'amount'], 5);
+                const idxExpiry = col(['expiry date', 'expiry', 'expiry_date'], 6);
+                const idxPay = col(['payment status', 'payment_status', 'status'], 7);
+
+                const parsedRows = [];
+                for (let i = 1; i < lines.length; i++) {
+                    const cells = parseCsvLine(lines[i]);
+                    const name = (cells[idxName] || '').trim();
+                    const username = (cells[idxUser] || '').trim();
+                    if (!name || !username) continue;
+
+                    const rawPay = (cells[idxPay] || '').toLowerCase();
+                    const paymentStatus = rawPay === 'paid' ? 'Paid' : 'Unpaid';
+                    const feeNum = Number(String(cells[idxFee] || '0').replace(/[^0-9.]/g, '')) || 0;
+
+                    parsedRows.push({
+                        name,
+                        area: (cells[idxArea] || areas[0] || 'Faisalabad Sadar').trim(),
+                        phone: String(cells[idxPhone] || '').replace(/\D/g, ''),
+                        username,
+                        package: (cells[idxPkg] || '20 Mbps').trim(),
+                        fee: feeNum,
+                        expiry: (cells[idxExpiry] || dateOffset(30)).trim(),
+                        paymentStatus
+                    });
+                }
+
+                if (!parsedRows.length) {
+                    showToast('No valid customer rows found in CSV.', 'error');
+                    return;
+                }
+
+                // Merge into local state by PPPoE username
+                parsedRows.forEach(row => {
+                    const existingIdx = customers.findIndex(c => c.username.toLowerCase() === row.username.toLowerCase());
+                    if (existingIdx !== -1) {
+                        customers[existingIdx] = { ...customers[existingIdx], ...row };
+                    } else {
+                        customers.unshift({
+                            id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                            ...row,
+                            lastReminded: null,
+                            lastRemindedChannel: null
+                        });
+                    }
+                    if (row.area && !areas.includes(row.area)) {
+                        areas.push(row.area);
+                    }
+                });
+
+                saveData();
+                populateAreaDropdowns();
+                renderCustomers();
+                if (currentTab === 'dashboard') renderDashboard();
+
+                if (useSqlApi) {
+                    const res = await fetch(`${API_URL}?action=import_customers`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ customers: parsedRows })
+                    });
+                    const apiData = await res.json();
+                    if (apiData.success) {
+                        showToast(`Imported ${apiData.imported} customers to MySQL!`, 'success');
+                        return;
+                    }
+                }
+
+                showToast(`Imported ${parsedRows.length} customers locally!`, 'success');
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to parse CSV file.', 'error');
+            }
+        }
+
+        function selectThread(id) {
+            activeThreadId = id;
+            const m = messages.find(x => x.id === id);
+            if (m && m.unread) {
+                m.unread = false;
+                saveData();
+            }
+            renderInbox();
+            renderActiveChat(id);
+        }
+
+        function renderActiveChat(id) {
+            const m = messages.find(x => x.id === id);
+            if (!m) {
+                document.getElementById('chatEmptyState').classList.remove('hidden');
+                document.getElementById('chatActiveView').classList.add('hidden');
+                document.getElementById('chatActiveView').classList.remove('flex');
+                return;
+            }
+            const cust = customers.find(c => c.id === m.customerId) || { name: 'Unknown', phone: '-', username: '-' };
+            document.getElementById('chatEmptyState').classList.add('hidden');
+            document.getElementById('chatActiveView').classList.remove('hidden');
+            document.getElementById('chatActiveView').classList.add('flex');
+
+            document.getElementById('chatAvatar').textContent = cust.name.charAt(0).toUpperCase();
+            document.getElementById('chatCustomerName').textContent = cust.name;
+            document.getElementById('chatCustomerMeta').textContent = `${cust.phone} • ${cust.username} • ${cust.package || ''}`;
+            document.getElementById('chatTypeBadge').textContent = m.type;
+            document.getElementById('chatTypeBadge').className = 'text-[10px] px-2 py-0.5 rounded-full font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/25';
+
+            document.getElementById('chatResolveBtn').innerHTML = m.resolved
+                ? '<i class="fa-solid fa-rotate-left mr-1"></i> Reopen'
+                : '<i class="fa-solid fa-check mr-1"></i> Resolve';
+
+            const container = document.getElementById('chatMessagesContainer');
+            container.innerHTML = m.thread.map(t => {
+                const isAdmin = t.sender === 'admin';
+                const ch = t.channel || m.channel || 'WhatsApp';
+                return `
+                    <div class="flex ${isAdmin ? 'justify-end' : 'justify-start'}">
+                        <div class="max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${isAdmin ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white rounded-br-sm' : 'bg-slate-800 text-slate-100 rounded-bl-sm border border-slate-700/60'}">
+                            <p class="leading-relaxed">${t.text}</p>
+                            <p class="text-[10px] mt-1 ${isAdmin ? 'text-cyan-100/80 text-right' : 'text-slate-400'}">${ch} • ${t.time}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function setReplyChannel(ch) {
+            replyChannel = ch;
+            const waBtn = document.getElementById('reply-ch-whatsapp');
+            const smsBtn = document.getElementById('reply-ch-sms');
+            if (ch === 'WhatsApp') {
+                waBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white transition-colors';
+                smsBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition-colors';
+            } else {
+                smsBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-blue-600 text-white transition-colors';
+                waBtn.className = 'px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-white transition-colors';
+            }
+        }
+
+        function sendChatReply(e) {
+            e.preventDefault();
+            const input = document.getElementById('chatReplyInput');
+            const text = input.value.trim();
+            if (!text || !activeThreadId) return;
+
+            const m = messages.find(x => x.id === activeThreadId);
+            if (!m) return;
+
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            m.thread.push({ sender: 'admin', channel: replyChannel, text, time: timeStr });
+            m.updatedAt = 'Just now';
+            input.value = '';
+            saveData();
+            renderInbox();
+            showToast(`Reply sent via ${replyChannel}`, 'success');
+        }
+
+        function toggleResolveCurrentThread() {
+            const m = messages.find(x => x.id === activeThreadId);
+            if (!m) return;
+            m.resolved = !m.resolved;
+            saveData();
+            renderInbox();
+            showToast(m.resolved ? 'Marked as resolved' : 'Thread reopened', 'info');
+        }
+
+        function renewCustomerFromChat() {
+            const m = messages.find(x => x.id === activeThreadId);
+            if (!m) return;
+            markPaidAndRenew(m.customerId);
+        }
+
+        // Simulate Incoming Message
+        function openSimulateMsgModal() {
+            const sel = document.getElementById('simCustomerSelect');
+            sel.innerHTML = customers.map(c => `<option value="${c.id}">${c.name} (${c.username})</option>`).join('');
+            document.getElementById('simMsgText').value = '';
+            openModal('simulateMsgModal');
+        }
+
+        function submitSimulatedMessage(e) {
+            e.preventDefault();
+            const customerId = document.getElementById('simCustomerSelect').value;
+            const channel = document.getElementById('simMsgChannel').value;
+            const type = document.getElementById('simMsgType').value;
+            const text = document.getElementById('simMsgText').value.trim();
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            const newMsg = {
+                id: 'm_' + Date.now(),
+                customerId,
+                channel,
+                type,
+                unread: true,
+                resolved: false,
+                updatedAt: 'Just now',
+                thread: [{ sender: 'customer', channel, text, time: timeStr }]
+            };
+
+            messages.unshift(newMsg);
+            saveData();
+            closeModal('simulateMsgModal');
+
+            const cust = customers.find(c => c.id === customerId);
+            showToast(`New ${channel} message from ${cust ? cust.name : 'Customer'}!`, 'warning');
+
+            if (currentTab === 'inbox') {
+                activeThreadId = newMsg.id;
+                renderInbox();
+            } else if (currentTab === 'dashboard') {
+                renderDashboard();
+            }
+        }
+
+        // ================= 5. EMERGENCY AREA-WISE BROADCAST =================
+        function setBroadcastMode(mode) {
+            broadcastMode = mode;
+            const emBtn = document.getElementById('bc-mode-emergency');
+            const anBtn = document.getElementById('bc-mode-announcement');
+            const emGrid = document.getElementById('emergencyTemplatesGrid');
+            const anGrid = document.getElementById('announcementTemplatesGrid');
+            const logBtn = document.getElementById('logBroadcastBtn');
+
+            if (mode === 'announcement') {
+                anBtn.className = 'py-2 rounded-lg text-xs font-semibold bg-cyan-600 text-white transition-colors';
+                emBtn.className = 'py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-colors';
+                emGrid.classList.add('hidden');
+                anGrid.classList.remove('hidden');
+                logBtn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-colors';
+                logBtn.innerHTML = '<i class="fa-solid fa-bullhorn mr-1"></i> Post Announcement';
+                applyEmergencyTemplate('promo_offer');
+            } else {
+                emBtn.className = 'py-2 rounded-lg text-xs font-semibold bg-rose-600 text-white transition-colors';
+                anBtn.className = 'py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition-colors';
+                anGrid.classList.add('hidden');
+                emGrid.classList.remove('hidden');
+                logBtn.className = 'flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-colors';
+                logBtn.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i> Log Active Outage';
+                applyEmergencyTemplate('fiber_cut');
+            }
+        }
+
+        function renderEmergencyView() {
+            const box = document.getElementById('emergencyAreaCheckboxes');
+            if (box) {
+                box.innerHTML = areas.map(a => {
+                    const count = customers.filter(c => c.area === a).length;
+                    const checked = selectedEmergencyAreas.has(a);
+                    return `
+                        <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl border cursor-pointer transition-colors ${checked ? 'bg-rose-500/15 border-rose-500/40 text-white' : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'}">
+                            <span class="flex items-center gap-2 text-xs font-medium truncate">
+                                <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleEmergencyArea('${a.replace(/'/g, "\\'")}')" class="accent-rose-500 rounded">
+                                <span class="truncate">${a}</span>
+                            </span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">${count}</span>
+                        </label>
+                    `;
+                }).join('');
+            }
+            renderEmergencyQueue();
+            renderEmergencyHistory();
+        }
+        function logEmergencyOutage() {
+            if (!selectedEmergencyAreas.size) {
+                showToast('Please select at least one affected area.', 'error');
+                return;
+            }
+            const isAnnouncement = broadcastMode === 'announcement';
+            const entry = {
+                id: (isAnnouncement ? 'ann_' : 'out_') + Date.now(),
+                kind: isAnnouncement ? 'Announcement' : 'Outage',
+                areas: Array.from(selectedEmergencyAreas),
+                message: document.getElementById('emergencyMessage').value.trim(),
+                eta: document.getElementById('emergencyETA').value.trim(),
+                status: isAnnouncement ? 'Announcement' : 'Active',
+                timestamp: new Date().toLocaleString()
+            };
+            outages.unshift(entry);
+            saveData();
+            renderEmergencyHistory();
+            showToast(isAnnouncement ? 'Announcement posted to history!' : 'Emergency outage logged & shown on Dashboard!', isAnnouncement ? 'success' : 'warning');
+        }
+
+        function toggleSelectAllEmergencyAreas() {
+            if (selectedEmergencyAreas.size === areas.length) selectedEmergencyAreas.clear();
+            else selectedEmergencyAreas = new Set(areas);
+            renderEmergencyView();
+        }
+
+        function applyEmergencyTemplate(key) {
+            const el = document.getElementById('emergencyMessage');
+            if (el) {
+                el.value = EMERGENCY_TEMPLATES[key] || EMERGENCY_TEMPLATES.fiber_cut;
+                renderEmergencyQueue();
+            }
+        }
+
+        function buildEmergencyMsgForCustomer(cust) {
+            const tpl = document.getElementById('emergencyMessage')?.value || '';
+            const eta = document.getElementById('emergencyETA')?.value || 'TBD';
+            return tpl
+                .replaceAll('{name}', cust.name)
+                .replaceAll('{area}', cust.area || 'your area')
+                .replaceAll('{eta}', eta);
+        }
+
+        function renderEmergencyQueue() {
+            const targets = customers.filter(c => selectedEmergencyAreas.has(c.area));
+            const countEl = document.getElementById('emergencyQueueCount');
+            if (countEl) countEl.textContent = targets.length;
+
+            const container = document.getElementById('emergencyRecipientQueue');
+            if (!container) return;
+
+            if (!targets.length) {
+                container.innerHTML = `<div class="p-10 text-center text-slate-500 text-xs">
+                    <i class="fa-solid fa-location-dot text-2xl mb-2 block text-slate-600"></i>
+                    Select one or more Areas on the left to build the recipient queue.
+                </div>`;
+                return;
+            }
+
+            const chMode = document.getElementById('emergencyChannel')?.value || 'Both';
+            container.innerHTML = targets.map(c => {
+                const msg = buildEmergencyMsgForCustomer(c);
+                const cleanPhone = c.phone.replace(/\D/g, '');
+                const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+                const smsUrl = `sms:+${cleanPhone}?body=${encodeURIComponent(msg)}`;
+                const isSent = emergencySentIds.has(c.id);
+
+                return `
+                    <div class="p-3 rounded-xl bg-slate-950/70 border ${isSent ? 'border-emerald-500/30' : 'border-slate-800'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-semibold text-white truncate">${c.name}</span>
+                                <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-800 text-cyan-400">${c.area}</span>
+                                ${isSent ? '<span class="text-[10px] text-emerald-400 font-bold"><i class="fa-solid fa-check"></i> Sent</span>' : ''}
+                            </div>
+                            <p class="text-[11px] font-mono text-slate-400 mt-0.5">${c.phone} • ${c.username}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${(chMode === 'Both' || chMode === 'WhatsApp') ? `
+                                <a href="${waUrl}" target="_blank" onclick="markOneEmergencySent('${c.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1">
+                                    <i class="fa-brands fa-whatsapp"></i> WA
+                                </a>` : ''}
+                            ${(chMode === 'Both' || chMode === 'SIM SMS') ? `
+                                <a href="${smsUrl}" onclick="markOneEmergencySent('${c.id}')" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold inline-flex items-center gap-1">
+                                    <i class="fa-solid fa-comment-sms"></i> SIM
+                                </a>` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function markOneEmergencySent(id) {
+            emergencySentIds.add(id);
+            renderEmergencyQueue();
+        }
+
+        function markAllEmergencySent() {
+            const targets = customers.filter(c => selectedEmergencyAreas.has(c.area));
+            targets.forEach(c => emergencySentIds.add(c.id));
+            renderEmergencyQueue();
+            showToast(`Marked ${targets.length} recipient(s) as sent!`, 'success');
+        }
+
+        function sendEmergencyToAll() {
+            const targets = customers.filter(c => selectedEmergencyAreas.has(c.area));
+            if (!targets.length) {
+                showToast('Select at least one area with customers first.', 'error');
+                return;
+            }
+
+            const chMode = document.getElementById('emergencyChannel')?.value || 'Both';
+            let launched = 0;
+
+            targets.forEach((c, idx) => {
+                const msg = buildEmergencyMsgForCustomer(c);
+                const cleanPhone = String(c.phone || '').replace(/\D/g, '');
+                if (!cleanPhone) return;
+
+                const url = chMode === 'SIM SMS'
+                    ? `sms:+${cleanPhone}?body=${encodeURIComponent(msg)}`
+                    : `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+
+                setTimeout(() => {
+                    window.open(url, chMode === 'SIM SMS' ? '_self' : '_blank', 'noopener,noreferrer');
+                }, idx * 350);
+
+                emergencySentIds.add(c.id);
+                launched++;
+            });
+
+            renderEmergencyQueue();
+            showToast(`Queued ${launched} ${chMode === 'SIM SMS' ? 'SIM SMS' : 'WhatsApp'} message(s) & marked sent!`, 'success');
+        }
+
+        function copyAllEmergencyNumbers() {
+            const targets = customers.filter(c => selectedEmergencyAreas.has(c.area));
+            if (!targets.length) {
+                showToast('Select at least one area first.', 'error');
+                return;
+            }
+            const nums = targets.map(c => '+' + c.phone.replace(/\D/g, '')).join(', ');
+            const textarea = document.createElement('textarea');
+            textarea.value = nums;
+            document.body.appendChild(textarea);
+            textarea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textarea);
+            showToast(`Copied ${targets.length} phone numbers!`, 'success');
+        }
+
+        function resolveOutageAndNotify(outageId) {
+            const o = outages.find(x => x.id === outageId);
+            if (!o) return;
+            o.status = 'Resolved';
+            selectedEmergencyAreas = new Set(o.areas);
+            applyEmergencyTemplate('restored');
+            emergencySentIds.clear();
+            saveData();
+            renderEmergencyView();
+            showToast('Outage marked Resolved! Ready to send Restored notice.', 'success');
+        }
+
+        function renderEmergencyHistory() {
+            const el = document.getElementById('emergencyHistoryList');
+            if (!el) return;
+            if (!outages.length) {
+                el.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">No announcements or outage broadcasts logged yet.</p>`;
+                return;
+            }
+            el.innerHTML = outages.map(o => {
+                const isAnn = o.status === 'Announcement';
+                const badgeClass = o.status === 'Active'
+                    ? 'bg-rose-500/20 text-rose-400'
+                    : (isAnn ? 'bg-cyan-500/20 text-cyan-400' : 'bg-emerald-500/20 text-emerald-400');
+                const borderClass = o.status === 'Active'
+                    ? 'border-rose-500/40'
+                    : (isAnn ? 'border-cyan-500/30' : 'border-slate-800');
+                return `
+                <div class="p-4 rounded-xl bg-slate-950 border ${borderClass} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${badgeClass}">${o.status}</span>
+                            <span class="text-xs font-bold text-white">${o.areas.join(', ')}</span>
+                            <span class="text-[11px] text-slate-500">${o.timestamp}</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">${o.message}</p>
+                    </div>
+                    ${o.status === 'Active' ? `
+                        <button onclick="resolveOutageAndNotify('${o.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shrink-0">
+                            Send Restored Notice
+                        </button>
+                    ` : ''}
+                </div>
+            `;
+            }).join('');
+        }
+
+        // ================= 6. SETTINGS & TEMPLATES =================
+        function populateSettingsInputs() {
+            const nameEl = document.getElementById('setCompanyName');
+            const phoneEl = document.getElementById('setCompanyPhone');
+            const areasEl = document.getElementById('setAreasList');
+            const adminUserEl = document.getElementById('setAdminUsername');
+            if (nameEl) nameEl.value = company.name || '';
+            if (phoneEl) phoneEl.value = company.phone || '';
+            if (areasEl) areasEl.value = areas.join('\n');
+            if (adminUserEl) adminUserEl.value = localStorage.getItem('ffn_admin_user') || 'ranakhr';
+            renderSettingsAreas();
+        }
+
+        async function updateAdminCredentials(e) {
+            e.preventDefault();
+            const newUsername = document.getElementById('setAdminUsername').value.trim();
+            const currentPass = document.getElementById('setAdminCurrentPass').value;
+            const newPass = document.getElementById('setAdminNewPass').value;
+            const savedPass = localStorage.getItem('ffn_admin_pass') || '1122';
+
+            if (newUsername.length < 3) {
+                showToast('Username must be at least 3 characters.', 'error');
+                return;
+            }
+            if (newPass.length < 4) {
+                showToast('New password must be at least 4 characters.', 'error');
+                return;
+            }
+            if (newPass.length < 6) {
+                showToast('New password must be at least 6 characters.', 'error');
+                return;
+            }
+            if (currentPass !== savedPass && !useSqlApi) {
+                showToast('Current password is incorrect.', 'error');
+                return;
+            }
+
+            if (useSqlApi && location.protocol !== 'file:') {
+                try {
+                    const res = await fetch(`${API_URL}?action=forgot_password`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username: newUsername, newPassword: newPass })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                        showToast(data.error || 'Could not update credentials on server.', 'error');
+                        return;
+                    }
+                } catch (_) {
+                    // Continue updating locally
+                }
+            }
+
+            localStorage.setItem('ffn_admin_user', newUsername);
+            localStorage.setItem('ffn_admin_pass', newPass);
+            document.getElementById('setAdminCurrentPass').value = '';
+            document.getElementById('setAdminNewPass').value = '';
+            showToast('Admin credentials updated successfully!', 'success');
+        }
+
+        async function addNewLocation() {
+            const input = document.getElementById('newAreaInput');
+            const name = (input?.value || '').trim();
+            if (!name) {
+                showToast('Please enter a location/area name.', 'error');
+                return;
+            }
+            if (areas.some(a => a.toLowerCase() === name.toLowerCase())) {
+                showToast('This area already exists.', 'warning');
+                return;
+            }
+            areas.push(name);
+            if (useSqlApi && location.protocol !== 'file:') {
+                try {
+                    await fetch(`${API_URL}?action=add_area`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name })
+                    });
+                } catch (_) {}
+            }
+            if (input) input.value = '';
+            saveData();
+            populateSettingsInputs();
+            populateAreaDropdowns();
+            showToast(`Added area "${name}"!`, 'success');
+        }
+
+        function renderPackageSelectOptions() {
+            const sel = document.getElementById('custPackage');
+            if (!sel) return;
+            const current = sel.value;
+            sel.innerHTML = packages.map(p =>
+                `<option value="${p.name}" data-fee="${p.fee}">${p.name} — Rs. ${Number(p.fee).toLocaleString('en-PK')}</option>`
+            ).join('');
+            if (current && packages.some(p => p.name === current)) sel.value = current;
+        }
+
+        function renderSettingsPackages() {
+            const grid = document.getElementById('settingsPackagesGrid');
+            if (!grid) return;
+            grid.innerHTML = packages.map((p, idx) => `
+                <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+                    <div>
+                        <p class="text-sm font-bold text-white">${p.name}</p>
+                        <p class="text-xs text-cyan-400 font-semibold mt-0.5">${formatPKR(p.fee)}/mo</p>
+                    </div>
+                    <button type="button" onclick="openPackageEditorModal(${idx})" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs" title="Edit Package">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function openPackageEditorModal(idx = null) {
+            const title = document.getElementById('packageModalTitle');
+            const idxEl = document.getElementById('pkgEditIndex');
+            const nameEl = document.getElementById('pkgEditName');
+            const speedEl = document.getElementById('pkgEditSpeed');
+            const feeEl = document.getElementById('pkgEditFee');
+            if (idx !== null && packages[idx]) {
+                title.textContent = 'Edit Package';
+                idxEl.value = idx;
+                nameEl.value = packages[idx].name;
+                speedEl.value = packages[idx].speed_mbps || parseInt(packages[idx].name, 10) || 10;
+                feeEl.value = packages[idx].fee;
+            } else {
+                title.textContent = 'Add New Package';
+                idxEl.value = '';
+                nameEl.value = '';
+                speedEl.value = '';
+                feeEl.value = '';
+            }
+            openModal('packageModal');
+        }
+
+        async function savePackageForm(e) {
+            e.preventDefault();
+            const idxRaw = document.getElementById('pkgEditIndex').value;
+            const pkgData = {
+                name: document.getElementById('pkgEditName').value.trim(),
+                speed_mbps: Number(document.getElementById('pkgEditSpeed').value) || 0,
+                fee: Number(document.getElementById('pkgEditFee').value) || 0
+            };
+            if (idxRaw !== '' && packages[Number(idxRaw)]) {
+                packages[Number(idxRaw)] = { ...packages[Number(idxRaw)], ...pkgData };
+            } else {
+                packages.push(pkgData);
+            }
+            if (useSqlApi && location.protocol !== 'file:') {
+                try {
+                    await fetch(`${API_URL}?action=save_package`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name: pkgData.name, speed_mbps: pkgData.speed_mbps, monthly_fee: pkgData.fee })
+                    });
+                } catch (_) {}
+            }
+            saveData();
+            renderPackageSelectOptions();
+            renderSettingsPackages();
+            closeModal('packageModal');
+            showToast(`Saved package "${pkgData.name}"!`, 'success');
+        }
+
+        function quickAddAreaFromCustomerModal() {
+            closeModal('customerModal');
+            switchTab('settings');
+            setTimeout(() => document.getElementById('newAreaInput')?.focus(), 150);
+        }
+
+        function renderSettingsAreas() {
+            const container = document.getElementById('settingsAreasChips');
+            if (!container) return;
+            if (!areas.length) {
+                container.innerHTML = `<p class="text-xs text-slate-500 py-3 text-center">No areas added yet.</p>`;
+                return;
+            }
+            container.innerHTML = areas.map((a, idx) => {
+                const count = customers.filter(c => c.area === a).length;
+                return `
+                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800">
+                        <div class="min-w-0 flex items-center gap-2">
+                            <i class="fa-solid fa-location-dot text-cyan-400 text-xs shrink-0"></i>
+                            <span class="text-xs font-semibold text-white truncate">${a}</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">${count}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="openEditAreaModal(${idx})" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs" title="Edit Area">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button type="button" onclick="confirmDeleteArea(${idx})" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 text-xs" title="Delete Area">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openEditAreaModal(idx) {
+            if (!areas[idx]) return;
+            document.getElementById('areaEditIndex').value = idx;
+            document.getElementById('areaEditName').value = areas[idx];
+            openModal('areaModal');
+        }
+
+        async function saveEditedArea(e) {
+            e.preventDefault();
+            const idx = Number(document.getElementById('areaEditIndex').value);
+            const oldName = areas[idx];
+            const newName = document.getElementById('areaEditName').value.trim();
+            if (!newName || !oldName) return;
+            if (newName !== oldName && areas.some((a, i) => i !== idx && a.toLowerCase() === newName.toLowerCase())) {
+                showToast('Another area already uses this name.', 'error');
+                return;
+            }
+
+            areas[idx] = newName;
+            customers.forEach(c => { if (c.area === oldName) c.area = newName; });
+            if (selectedEmergencyAreas.has(oldName)) {
+                selectedEmergencyAreas.delete(oldName);
+                selectedEmergencyAreas.add(newName);
+            }
+
+            if (useSqlApi && location.protocol !== 'file:') {
+                try {
+                    await fetch(`${API_URL}?action=update_area`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ oldName, newName })
+                    });
+                } catch (_) {}
+            }
+
+            saveData();
+            populateSettingsInputs();
+            populateAreaDropdowns();
+            if (currentTab === 'customers') renderCustomers();
+            if (currentTab === 'emergency') renderEmergencyView();
+            closeModal('areaModal');
+            showToast(`Renamed area to "${newName}"!`, 'success');
+        }
+
+        function confirmDeleteArea(idx) {
+            const areaName = areas[idx];
+            if (!areaName) return;
+            document.getElementById('confirmTitle').textContent = `Delete "${areaName}"?`;
+            document.getElementById('confirmMessage').textContent = 'This area will be removed from the list. Existing customers keep their records.';
+            document.getElementById('confirmActionBtn').onclick = async () => {
+                areas.splice(idx, 1);
+                selectedEmergencyAreas.delete(areaName);
+                if (useSqlApi && location.protocol !== 'file:') {
+                    try {
+                        await fetch(`${API_URL}?action=delete_area`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ name: areaName })
+                        });
+                    } catch (_) {}
+                }
+                saveData();
+                populateSettingsInputs();
+                populateAreaDropdowns();
+                if (currentTab === 'emergency') renderEmergencyView();
+                closeModal('confirmModal');
+                showToast(`Deleted area "${areaName}".`, 'info');
+            };
+            openModal('confirmModal');
+        }
+    </script>
+</body>
+</html>
